@@ -36,7 +36,9 @@ jobs:
           if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
             NAME="${GITHUB_REF_NAME#v}"
           else
-            NAME="1.0.${GITHUB_RUN_NUMBER}"
+            # Not a release: the in-app updater treats "dev" builds as older
+            # than any release, so they are offered the latest release.
+            NAME="dev-${GITHUB_RUN_NUMBER}"
           fi
           echo "name=$NAME" >> "$GITHUB_OUTPUT"
           echo "code=$GITHUB_RUN_NUMBER" >> "$GITHUB_OUTPUT"

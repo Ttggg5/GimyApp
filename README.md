@@ -20,7 +20,7 @@
 到 GitHub 下載已簽署的 release APK：
 
 - **Releases**：推送 `v*` 標籤（例如 `git tag v1.0.0 && git push origin v1.0.0`）會自動建立 Release 並附上 `gimy-tv-1.0.0.apk`。
-- **Actions → Build APK**：每次 push 都會產生 artifact `gimy-tv-1.0.<編號>`。
+- **Actions → Build APK**：每次 push 都會產生 artifact `gimy-tv-dev-<編號>`（測試用）。
 
 每次 CI 建置都會用遞增的 `versionCode`（= Actions 執行編號），而且都用同一把金鑰簽署，所以新版可以直接覆蓋安裝舊版、資料會保留。
 
@@ -31,6 +31,26 @@
    （也可以用 *Send Files to TV* 之類的 App 傳 APK 到電視上安裝。）
 
 手機直接開啟 APK 安裝即可（需允許「安裝不明來源的應用程式」）。
+
+## App 內更新
+
+App 會從這個 repo 的 [GitHub Releases](https://github.com/Ttggg5/GimyApp/releases) 檢查新版本：
+
+- 開啟 App 時自動檢查（最多每 6 小時一次），有新版會跳出對話框：**立即更新 / 稍後 / 略過此版本**。
+- 選單 →「⬆ 檢查更新」可手動檢查，選項上會顯示目前版本。
+- 更新時下載 APK、確認套件名稱與版本號較新後，交給系統安裝程式安裝。
+  第一次更新時需要允許本 App「安裝不明應用程式」。
+- 只有用同一把固定金鑰簽署的 APK 才能覆蓋安裝，所以請一律使用 CI 產出的版本。
+
+發新版的流程：
+
+```bash
+git tag v1.0.1
+git push origin v1.0.1
+```
+
+CI 會建置並簽署 APK，建立 Release，已安裝的 App 就會收到更新。
+非標籤的建置版本名稱是 `dev-<編號>`，會被視為比任何正式版舊。
 
 ## 簽署金鑰（固定金鑰）
 

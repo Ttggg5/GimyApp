@@ -92,6 +92,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var menuPanel: ScrollView
     private lateinit var menuList: LinearLayout
     private lateinit var prefs: SharedPreferences
+    private lateinit var updater: UpdateManager
 
     private val handler = Handler(Looper.getMainLooper())
     private var navScript = ""
@@ -144,6 +145,7 @@ class MainActivity : AppCompatActivity() {
 
         prefs = getSharedPreferences("gimy", MODE_PRIVATE)
         isTv = detectTv()
+        updater = UpdateManager(this)
         navScript = assets.open("tv_nav.js").bufferedReader().use { it.readText() }
 
         root = findViewById(R.id.root)
@@ -199,6 +201,8 @@ class MainActivity : AppCompatActivity() {
         if (isTv && !prefs.getBoolean(PREF_HELP_SHOWN, false)) {
             prefs.edit().putBoolean(PREF_HELP_SHOWN, true).apply()
             handler.postDelayed({ showHelp() }, 1500)
+        } else if (savedInstanceState == null) {
+            handler.postDelayed({ updater.checkAutomatically() }, 4000)
         }
     }
 
@@ -219,6 +223,7 @@ class MainActivity : AppCompatActivity() {
         super.onResume()
         webView.onResume()
         if (immersive) applyImmersive(true)
+        updater.onResume()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -891,6 +896,7 @@ class MainActivity : AppCompatActivity() {
         cursorModeButton = item("🖱  游標模式") { setCursorMode(!cursorMode) }
         item("🔠  字體大小") { cycleTextZoom() }
         item("❓  操作說明") { showHelp() }
+        item("⬆  檢查更新（v${updater.currentVersion}）") { updater.checkNow() }
         item("✖  離開") { finish() }
     }
 
