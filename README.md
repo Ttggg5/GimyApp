@@ -19,7 +19,7 @@
 
 到 GitHub 下載已簽署的 release APK：
 
-- **Releases**：推送 `v*` 標籤（例如 `git tag v1.0.0 && git push origin v1.0.0`）會自動建立 Release 並附上 `gimy-tv-1.0.0.apk`。
+- **Releases**：每個正式版都附有 `gimy-tv-x.y.z.apk`（發版方式見下方「App 內更新」）。
 - **Actions → Build APK**：每次 push 都會產生 artifact `gimy-tv-dev-<編號>`（測試用）。
 
 每次 CI 建置都會用遞增的 `versionCode`（= Actions 執行編號），而且都用同一把金鑰簽署，所以新版可以直接覆蓋安裝舊版、資料會保留。
@@ -42,14 +42,14 @@ App 會從這個 repo 的 [GitHub Releases](https://github.com/Ttggg5/GimyApp/re
   第一次更新時需要允許本 App「安裝不明應用程式」。
 - 只有用同一把固定金鑰簽署的 APK 才能覆蓋安裝，所以請一律使用 CI 產出的版本。
 
-發新版的流程：
+發新版的方式（任選一種）：
 
-```bash
-git tag v1.0.1
-git push origin v1.0.1
-```
+1. **GitHub 網頁一鍵發版**：Actions → Build APK → Run workflow → 在「release_version」填 `1.0.1` → Run。
+   CI 會建置、簽署、建立標籤 `v1.0.1` 和 Release。
+2. **推送標籤**：`git tag v1.0.1 && git push origin v1.0.1`。
+3. **在 Releases 頁面建立 Release**（新標籤 `v1.0.1`）：CI 會自動把簽署好的 APK 附加上去。
 
-CI 會建置並簽署 APK，建立 Release，已安裝的 App 就會收到更新。
+已安裝的 App 就會收到更新。版本號必須比上一版大。
 非標籤的建置版本名稱是 `dev-<編號>`，會被視為比任何正式版舊。
 
 ## 簽署金鑰（固定金鑰）
