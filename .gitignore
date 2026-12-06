@@ -6,3 +6,7 @@ local.properties
 .DS_Store
 captures/
 .kotlin/
+# Signing material – never commit
+keystore.properties
+*.jks
+*.keystore

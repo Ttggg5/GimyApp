@@ -17,22 +17,55 @@
 
 ## 安裝
 
-到 GitHub 的 **Actions → Build APK** 下載 `gimy-tv-apk`，或自行建置：
+到 GitHub 下載已簽署的 release APK：
 
-```bash
-./gradlew assembleRelease
-# 產出：app/build/outputs/apk/release/app-release.apk
-```
+- **Releases**：推送 `v*` 標籤（例如 `git tag v1.0.0 && git push origin v1.0.0`）會自動建立 Release 並附上 `gimy-tv-1.0.0.apk`。
+- **Actions → Build APK**：每次 push 都會產生 artifact `gimy-tv-1.0.<編號>`。
+
+每次 CI 建置都會用遞增的 `versionCode`（= Actions 執行編號），而且都用同一把金鑰簽署，所以新版可以直接覆蓋安裝舊版、資料會保留。
 
 安裝到 Google TV：
 
 1. 電視：設定 → 系統 → 關於 → 連按「Android TV 作業系統版本」7 次開啟開發人員選項，再開啟 **USB 偵錯 / 網路偵錯**。
-2. 電腦：`adb connect <電視 IP>`，然後 `adb install -r app-release.apk`。
+2. 電腦：`adb connect <電視 IP>`，然後 `adb install -r gimy-tv-x.y.z.apk`。
    （也可以用 *Send Files to TV* 之類的 App 傳 APK 到電視上安裝。）
 
 手機直接開啟 APK 安裝即可（需允許「安裝不明來源的應用程式」）。
 
-> 目前 release 版本是用 debug 金鑰簽署，方便直接側載。若要正式發佈，請在 `app/build.gradle.kts` 換成自己的簽署設定。
+## 簽署金鑰（固定金鑰）
+
+Release APK 由 CI 用固定金鑰簽署。金鑰**不在 repo 裡**，而是放在 GitHub Secrets
+（Settings → Secrets and variables → Actions → New repository secret）：
+
+| Secret | 內容 |
+|---|---|
+| `SIGNING_KEYSTORE_BASE64` | keystore 檔案的 base64（`base64 -w0 release.jks`） |
+| `SIGNING_STORE_PASSWORD` | keystore 密碼 |
+| `SIGNING_KEY_ALIAS` | 金鑰別名 |
+| `SIGNING_KEY_PASSWORD` | 金鑰密碼 |
+
+少了任何一個，CI 的 release 建置會直接失敗（不會偷偷改用 debug 金鑰）。
+CI log 的「Verify signature」步驟會印出憑證的 SHA-256，可用來確認每次都是同一把金鑰。
+
+> ⚠️ 請備份 keystore 和密碼。金鑰遺失後，新的 APK 就無法覆蓋安裝舊版（只能先解除安裝）。
+
+自己產生新金鑰：
+
+```bash
+keytool -genkeypair -keystore release.jks -storetype PKCS12 -alias gimytv \
+  -keyalg RSA -keysize 4096 -validity 10950 -dname "CN=Gimy TV"
+```
+
+本機建置 release：在專案根目錄建立 `keystore.properties`（已被 git 忽略）：
+
+```properties
+storeFile=/absolute/path/to/release.jks
+storePassword=...
+keyAlias=gimytv
+keyPassword=...
+```
+
+然後執行 `./gradlew assembleRelease`。沒有設定金鑰時，本機的 release 會改用 debug 金鑰簽署（只供測試）。
 
 ## 運作方式
 
