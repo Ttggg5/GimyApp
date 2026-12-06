@@ -13,7 +13,11 @@ on:
         default: ""
 
 permissions:
-  contents: write # needed to publish a GitHub Release for v* tags
+  contents: write # needed to create release tags and GitHub Releases
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   release:
@@ -38,28 +42,41 @@ jobs:
       - name: Version
         id: version
         env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
           INPUT_VERSION: ${{ github.event.inputs.release_version }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         run: |
+          semver='^[0-9]+\.[0-9]+\.[0-9]+$'
+          FILE_VERSION=$(tr -d ' \r\n' < VERSION)
+          if ! [[ "$FILE_VERSION" =~ $semver ]]; then
+            echo "::error::VERSION must look like 1.2.3 (got '$FILE_VERSION')"
+            exit 1
+          fi
           RELEASE=false
           if [ -n "$INPUT_VERSION" ]; then
+            # Manual run with an explicit version.
             NAME="${INPUT_VERSION#v}"
-            if ! [[ "$NAME" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-              echo "::error::release_version must look like 1.2.3 (got '$INPUT_VERSION')"
-              exit 1
-            fi
+            [[ "$NAME" =~ $semver ]] || { echo "::error::release_version must look like 1.2.3"; exit 1; }
             RELEASE=true
           elif [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            # A pushed v* tag.
             NAME="${GITHUB_REF_NAME#v}"
             RELEASE=true
+          elif [ "$GITHUB_EVENT_NAME" = push ] && [ "$GITHUB_REF_NAME" = "$DEFAULT_BRANCH" ] \
+               && ! gh release view "v$FILE_VERSION" > /dev/null 2>&1; then
+            # VERSION was bumped on the default branch: release it (CI creates the tag).
+            NAME="$FILE_VERSION"
+            RELEASE=true
           else
-            # Not a release: the in-app updater treats "dev" builds as older
-            # than any release, so they are offered the latest release.
-            NAME="dev-${GITHUB_RUN_NUMBER}"
+            # Everything else is a test build. The updater treats it as equal to
+            # $FILE_VERSION, so it is only offered releases newer than that.
+            NAME="${FILE_VERSION}-dev.${GITHUB_RUN_NUMBER}"
           fi
           echo "name=$NAME" >> "$GITHUB_OUTPUT"
           echo "release=$RELEASE" >> "$GITHUB_OUTPUT"
           echo "code=$GITHUB_RUN_NUMBER" >> "$GITHUB_OUTPUT"
-          echo "Version $NAME ($GITHUB_RUN_NUMBER)"
+          echo "Version $NAME (code $GITHUB_RUN_NUMBER, release=$RELEASE)"
 
       - name: Restore signing keystore
         run: |

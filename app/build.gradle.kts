@@ -48,7 +48,11 @@ android {
         targetSdk = 35
         // CI passes increasing numbers so a new APK installs over the old one.
         versionCode = (findProperty("versionCode") as String?)?.toInt() ?: 1
-        versionName = (findProperty("versionName") as String?) ?: "1.0.0"
+        // The VERSION file is the single source of the app version; CI may
+        // override it (e.g. "1.0.0-dev.42" for non-release builds).
+        versionName = (findProperty("versionName") as String?)
+            ?: rootProject.file("VERSION").takeIf { it.exists() }?.readText()?.trim()
+            ?: "0.0.0"
     }
 
     signingConfigs {
