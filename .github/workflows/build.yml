@@ -101,6 +101,9 @@ jobs:
           fi
           echo "SIGNING_STORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
 
+      - name: Unit tests
+        run: ./gradlew testDebugUnitTest --no-daemon
+
       - name: Build signed release APK
         id: build
         run: |
@@ -171,5 +174,5 @@ jobs:
           distribution: temurin
           java-version: 17
       - uses: gradle/actions/setup-gradle@v4
-      - name: Build (debug)
-        run: ./gradlew assembleDebug --no-daemon
+      - name: Build (debug) and unit tests
+        run: ./gradlew testDebugUnitTest assembleDebug --no-daemon
