@@ -29,7 +29,17 @@ data class WatchPage(
     val episodes: List<Episode>,
     val nextUrl: String?,
     val prevUrl: String?,
+    /** Synopsis (may be empty). */
+    val description: String = "",
+    /** "影片資訊" pairs in page order, e.g. 類別→陸劇, 年份→2026, 演員→成毅、林更新. */
+    val info: List<Pair<String, String>> = emptyList(),
 ) {
+    fun info(label: String): String? = info.firstOrNull { it.first == label }?.second?.takeIf { it.isNotBlank() }
+
+    /** One line such as "2026 · 中國大陸 · 陸劇 · 全26集". */
+    val metaLine: String
+        get() = listOf("年份", "地區", "類別", "狀態").mapNotNull { info(it) }.joinToString(" · ")
+
     val episodeName: String get() = episodes.firstOrNull { it.active }?.name.orEmpty()
     val displayTitle: String get() = listOf(title, episodeName).filter { it.isNotBlank() }.joinToString("　")
 }
@@ -92,15 +102,32 @@ object GmtvParser {
         val prev = (doc.selectFirst("a[data-step=prev]")
             ?: doc.select(".updown a").firstOrNull { "上" in it.text() })
             ?.takeIf { realHref(it.attr("href")) }?.absUrl("href")
+        val description = doc.selectFirst(".yd-text")?.select("p")?.joinToString("\n") { it.text().trim() }
+            ?.trim()?.ifEmpty { null }
+            ?: doc.selectFirst(".yd-text")?.text()?.trim().orEmpty()
+        val info = ArrayList<Pair<String, String>>()
+        doc.selectFirst("dl.yd-dl")?.children()?.let { kids ->
+            var label: String? = null
+            for (k in kids) {
+                when (k.tagName()) {
+                    "dt" -> label = k.text().trim()
+                    "dd" -> label?.let { info += it to k.text().trim(); label = null }
+                }
+            }
+        }
+        val poster = frame?.attr("data-pic")?.takeIf { it.isNotBlank() }
+            ?: doc.selectFirst(".watch-cover img")?.absUrl("src")?.takeIf { it.isNotBlank() }
         return WatchPage(
             url = pageUrl,
             title = title,
             pk = frame?.attr("data-pk").orEmpty(),
             vodId = Regex("^(\\d+)-\\d+-\\d+$").find(ep)?.groupValues?.get(1)?.toLongOrNull(),
-            poster = frame?.attr("data-pic")?.takeIf { it.isNotBlank() },
+            poster = poster,
             episodes = episodes,
             nextUrl = next?.takeIf { it.isNotEmpty() },
             prevUrl = prev?.takeIf { it.isNotEmpty() },
+            description = description,
+            info = info,
         )
     }
 
@@ -173,6 +200,14 @@ class GmtvClient(private val userAgent: String) {
             }
         }
         throw StreamException("播放金鑰已失效，請稍後再試")
+    }
+
+    /** Only the episode page (for the detail screen); no line lookup. */
+    fun fetchPage(pageUrl: String): WatchPage {
+        val (finalUrl, html) = get(pageUrl, accept = "text/html")
+        val page = GmtvParser.parseWatchPage(html, finalUrl)
+        if (page.title.isBlank() && page.episodes.isEmpty()) throw StreamException("讀不到影片資訊（網站可能改版）")
+        return page
     }
 
     /** Turns a line into a playable m3u8 URL. */

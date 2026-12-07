@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <dimen name="detail_padding">16dp</dimen>
+    <dimen name="detail_poster_w">120dp</dimen>
+    <dimen name="detail_poster_h">180dp</dimen>
+    <dimen name="detail_title">22sp</dimen>
+    <dimen name="episode_min_w">88dp</dimen>
+</resources>

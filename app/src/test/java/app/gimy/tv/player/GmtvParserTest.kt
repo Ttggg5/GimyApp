@@ -30,6 +30,26 @@ class GmtvParserTest {
     }
 
     @Test
+    fun detailInfo() {
+        val p = GmtvParser.parseWatchPage(res("watch_drama_ep01.html"), "https://gmtv.app/watch/RPfNj5LuiNO")
+        assertTrue(p.description.startsWith("《兩京十五日》改編自"))
+        assertEquals("陸劇", p.info("類別"))
+        assertEquals("2026", p.info("年份"))
+        assertEquals("全26集", p.info("狀態"))
+        assertEquals("張黎、安巍", p.info("導演"))
+        assertTrue(p.info("演員")!!.startsWith("成毅、林更新"))
+        assertEquals("2026 · 中國大陸 · 陸劇 · 全26集", p.metaLine)
+        assertNull(p.info("不存在"))
+    }
+
+    @Test
+    fun movieDetail() {
+        val p = GmtvParser.parseWatchPage(res("watch_movie_hd.html"), "https://gmtv.app/watch/tTFTpSv9Cfr")
+        assertTrue(p.description.startsWith("意外面部毀容的演員"))
+        assertTrue(p.metaLine.isNotEmpty())
+    }
+
+    @Test
     fun dramaLastEpisodeHasPreviousButNoNext() {
         val p = GmtvParser.parseWatchPage(res("watch_drama_ep26.html"), "https://gmtv.app/watch/LlLKxiczV8c")
         assertEquals("第 26 集", p.episodeName)

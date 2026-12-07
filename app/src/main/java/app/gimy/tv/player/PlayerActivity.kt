@@ -222,6 +222,7 @@ class PlayerActivity : AppCompatActivity() {
         page = p
         lines = l
         currentUrl = p.url
+        store.recordWatch(p)
         titleView.text = p.displayTitle
         val preferred = store.preferredSid(p.vodId)
         val start = l.indexOfFirst { it.sid == preferred && it.supported }.takeIf { it >= 0 }

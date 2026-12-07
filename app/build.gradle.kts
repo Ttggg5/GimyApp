@@ -103,6 +103,10 @@ dependencies {
     implementation("androidx.media3:media3-ui:1.9.0")
     implementation("org.jsoup:jsoup:1.18.3")
 
+    // Native browse screens (phase 2).
+    implementation("androidx.recyclerview:recyclerview:1.3.2")
+    implementation("io.coil-kt:coil:2.7.0")
+
     testImplementation("junit:junit:4.13.2")
     // Real org.json for JVM unit tests (android.jar only has stubs).
     testImplementation("org.json:json:20250517")

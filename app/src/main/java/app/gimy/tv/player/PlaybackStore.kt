@@ -1,6 +1,18 @@
 package app.gimy.tv.player
 
 import android.content.Context
+import org.json.JSONArray
+import org.json.JSONObject
+
+/** A show the user has watched: the last episode played. */
+data class HistoryEntry(
+    val vodId: Long,
+    val title: String,
+    val poster: String?,
+    val episodeName: String,
+    val episodeUrl: String,
+    val updatedAt: Long,
+)
 
 /** Resume positions per episode page and the preferred line (sid) per show. */
 class PlaybackStore(context: Context) {
@@ -11,6 +23,8 @@ class PlaybackStore(context: Context) {
         private const val MAX_POSITIONS = 300
         private const val POS = "pos:"
         private const val LINE = "line:"
+        private const val HISTORY = "history"
+        private const val MAX_HISTORY = 60
     }
 
     /** Saved position in ms, or 0 when there is nothing worth resuming. */
@@ -39,6 +53,59 @@ class PlaybackStore(context: Context) {
 
     fun savePreferredSid(vodId: Long?, sid: Int) {
         if (vodId != null) prefs.edit().putInt(LINE + vodId, sid).apply()
+    }
+
+    /** Most recent first. */
+    fun history(): List<HistoryEntry> {
+        val arr = try {
+            JSONArray(prefs.getString(HISTORY, "[]"))
+        } catch (e: Exception) {
+            return emptyList()
+        }
+        return (0 until arr.length()).mapNotNull { i ->
+            val o = arr.optJSONObject(i) ?: return@mapNotNull null
+            HistoryEntry(
+                vodId = o.optLong("vod"),
+                title = o.optString("title"),
+                poster = o.optString("poster").ifBlank { null },
+                episodeName = o.optString("ep"),
+                episodeUrl = o.optString("url"),
+                updatedAt = o.optLong("t"),
+            )
+        }.filter { it.episodeUrl.isNotBlank() }
+    }
+
+    fun lastWatched(vodId: Long?): HistoryEntry? = vodId?.let { id -> history().firstOrNull { it.vodId == id } }
+
+    fun recordWatch(page: WatchPage) {
+        val id = page.vodId ?: return
+        val entry = JSONObject()
+            .put("vod", id)
+            .put("title", page.title)
+            .put("poster", page.poster ?: "")
+            .put("ep", page.episodeName)
+            .put("url", page.url)
+            .put("t", System.currentTimeMillis())
+        val out = JSONArray().put(entry)
+        history().filter { it.vodId != id }.take(MAX_HISTORY - 1).forEach {
+            out.put(
+                JSONObject().put("vod", it.vodId).put("title", it.title).put("poster", it.poster ?: "")
+                    .put("ep", it.episodeName).put("url", it.episodeUrl).put("t", it.updatedAt)
+            )
+        }
+        prefs.edit().putString(HISTORY, out.toString()).apply()
+    }
+
+    fun removeHistory(vodId: Long) {
+        val keep = history().filter { it.vodId != vodId }
+        val out = JSONArray()
+        keep.forEach {
+            out.put(
+                JSONObject().put("vod", it.vodId).put("title", it.title).put("poster", it.poster ?: "")
+                    .put("ep", it.episodeName).put("url", it.episodeUrl).put("t", it.updatedAt)
+            )
+        }
+        prefs.edit().putString(HISTORY, out.toString()).apply()
     }
 
     private fun prune() {

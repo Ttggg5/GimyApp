@@ -56,6 +56,7 @@ import androidx.core.view.updatePadding
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
+import app.gimy.tv.browse.DetailActivity
 import app.gimy.tv.player.GmtvParser
 import app.gimy.tv.player.PlayerActivity
 import org.json.JSONObject
@@ -158,6 +159,19 @@ class MainActivity : AppCompatActivity() {
             } else if (pageKey(webView.url) != pageKey(url)) {
                 // Another episode was chosen in the player: show its page.
                 webView.loadUrl(url)
+            }
+        }
+
+    private val detailLauncher =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            val url = result.data?.getStringExtra(DetailActivity.EXTRA_URL) ?: return@registerForActivityResult
+            when (result.resultCode) {
+                DetailActivity.RESULT_WEB_PAGE -> webView.loadUrl(url)
+                DetailActivity.RESULT_WEB_PLAYBACK -> {
+                    webPlaybackUrls.add(pageKey(url))
+                    resumePlayerAfterLoad = true
+                    webView.loadUrl(url)
+                }
             }
         }
 
@@ -307,9 +321,7 @@ class MainActivity : AppCompatActivity() {
             cacheMode = WebSettings.LOAD_DEFAULT
             textZoom = prefs.getInt(PREF_TEXT_ZOOM, 100)
             // Look like the normal Chrome browser rather than an in-app WebView.
-            userAgentString = userAgentString
-                .replace("; wv)", ")")
-                .replace(Regex("Version/\\S+\\s"), "")
+            userAgentString = AppUa.clean(userAgentString)
         }
         CookieManager.getInstance().setAcceptCookie(true)
         CookieManager.getInstance().setAcceptThirdPartyCookies(webView, true)
@@ -337,6 +349,14 @@ class MainActivity : AppCompatActivity() {
                 val scheme = url.scheme?.lowercase()
                 if (scheme != "http" && scheme != "https") return true // intent://, market:// ... (ads)
                 if (!request.isForMainFrame) return false
+                // Opening a show from a list page: use the native show page.
+                // (Episode links on a web episode page stay in the web view.)
+                if (nativePlayerEnabled() && GmtvParser.isWatchUrl(url.toString()) &&
+                    !GmtvParser.isWatchUrl(currentPageUrl)
+                ) {
+                    detailLauncher.launch(DetailActivity.intent(this@MainActivity, url.toString()))
+                    return true
+                }
                 if (isNavigableHost(url.host)) return false
                 toast("已阻擋外部網站：${url.host}")
                 return true
