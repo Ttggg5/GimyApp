@@ -13,6 +13,8 @@
 | 下一集 | 選單 → 下一集，或遙控器「下一首」鍵；全螢幕中換集會自動接著播 | 選單 → 下一集 |
 | 功能選單 | 長按確認鍵、選單鍵，或在最左邊再按左鍵 | 右下角按鈕 |
 | 游標模式 | 方向鍵移動滑鼠游標，用來點播放器內的小按鈕 / 驗證框 | — |
+| 彈出選單 | 「換線路」「播放器」等選單打開時焦點自動移進去，返回鍵關閉 | 同左（返回鍵） |
+| 真人驗證 | 搜尋時 Cloudflare 的「驗證您是人類」框會自動取得焦點，按確認鍵勾選 | 直接點 |
 | 其他 | 擋彈出視窗與外部廣告網址、常見廣告網域、字體大小調整、記住上次的頁面、播放時螢幕不休眠 | 同左 |
 
 ## 安裝
@@ -98,7 +100,25 @@ keyPassword=...
   - 用 `postMessage` 一路傳到播放器 iframe 裡控制 `<video>`（播放/暫停/快轉），並把進度回報給 App；
   - 「全螢幕播放」是把播放器元素放大成 `position: fixed` 蓋滿畫面，不需要網站支援全螢幕 API。
 - 點擊是由 App 送出真正的觸控事件到元素中心，所以網站會視為使用者操作（可播放影片、開全螢幕）。
-- `AdBlocker.kt`：簡單的廣告網域封鎖清單。
+- `AdBlocker.kt`：簡單的廣告網域封鎖清單（含少數站內廣告載入腳本的路徑）。
 
-網址設定在 `MainActivity.kt` 的 `HOME_URL`、`SEARCH_FALLBACK_URL`、`ALLOWED_HOST_KEYWORDS`。
+網址設定在 `MainActivity.kt` 的 `HOME_URL`、`SEARCH_FALLBACK_URL`、`ALLOWED_HOST_KEYWORDS`、`AUTH_HOSTS`。
 如果網站換網域，修改這幾個值即可。
+
+### gmtv.app 的網站結構（2026-12 實測）
+
+| 頁面 | 網址 | 重點 |
+|---|---|---|
+| 首頁 | `/` | `article.card` 卡片，每張有海報、片名兩個連到同一頁的連結（導航只停一次） |
+| 分類 | `/type/<id>.html`、篩選 `/show/<id>-<地區>-…-.html` | `.filter-row` 篩選列、`.pager` 分頁 |
+| 介紹＋播放 | `/watch/<代碼>` | 介紹頁和播放頁是同一頁；每一集都有自己的 `/watch/<代碼>` |
+| 搜尋 | `/search/-------------.html?wd=<關鍵字>` | 表單 `form.search[action="/search/-------------.html"]`、`input[name=wd]`；會先出現 Cloudflare 真人驗證 |
+| 登入 | `/user/login.html` | 只有 Google 登入（`/user/google.html` → `accounts.google.com`） |
+
+- 播放器：`#player-frame` 裡的 iframe `v.attzy.com/pe/`（外框）→ 再一層 iframe `v.attzy.com/ap/`（ArtPlayer + hls.js 的 `<video>`）。
+  也可切換 DPlayer / Plyr / Media Chrome / 西瓜播放器。影片來源是各線路的 m3u8（例如 `jimaoys94.com`、`*.ffzy-online*.com`）。
+- 集數：`.episodes-grid a`，目前這集是 `a.active`；「下一集」是 `.updown a[data-step=next]`。
+  播放線路不是分頁，而是「換線路」按鈕打開的 `[role=dialog]` 選單（`.gpe-linechoice`），換線路不會換網址。
+- 廣告：每個播放頁都載入 `ads.superad.cc`；手機 / 觸控裝置另外載入 `/template/gimytv/js/mt11.js`
+  → `llvpn.com`（Monetag 點擊彈出廣告）→ `rtmark.net`、`luugy.com`。頁面上沒有看得到的廣告區塊。
+  部分線路的影片開頭本身就有廣告畫面，這是影片內容，擋不掉。

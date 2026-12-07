@@ -66,11 +66,22 @@ class MainActivity : AppCompatActivity() {
     companion object {
         const val HOME_URL = "https://gmtv.app/"
 
-        /** Used only when the page has no search box we can fill in. */
-        const val SEARCH_FALLBACK_URL = "https://gmtv.app/index.php/vod/search.html?wd="
+        /**
+         * Used only when the page has no search box we can fill in.
+         * Same URL the site's own search form produces
+         * (<form action="/search/-------------.html"><input name="wd">).
+         */
+        const val SEARCH_FALLBACK_URL = "https://gmtv.app/search/-------------.html?wd="
 
         /** Top-level navigation is only allowed to hosts containing one of these. */
         private val ALLOWED_HOST_KEYWORDS = listOf("gmtv", "gimy")
+
+        /**
+         * Extra hosts the main frame may visit (but that are never saved as the
+         * last page): the site's only login is "Sign in with Google"
+         * (/user/google.html -> accounts.google.com -> /user/googlecb).
+         */
+        private val AUTH_HOSTS = setOf("accounts.google.com")
 
         private const val PREF_LAST_URL = "last_url"
         private const val PREF_TEXT_ZOOM = "text_zoom"
@@ -302,7 +313,7 @@ class MainActivity : AppCompatActivity() {
                 val scheme = url.scheme?.lowercase()
                 if (scheme != "http" && scheme != "https") return true // intent://, market:// ... (ads)
                 if (!request.isForMainFrame) return false
-                if (isAllowedHost(url.host)) return false
+                if (isNavigableHost(url.host)) return false
                 toast("已阻擋外部網站：${url.host}")
                 return true
             }
@@ -311,7 +322,7 @@ class MainActivity : AppCompatActivity() {
                 view: WebView,
                 request: WebResourceRequest,
             ): WebResourceResponse? {
-                return if (AdBlocker.isAd(request.url.host)) AdBlocker.emptyResponse() else null
+                return if (AdBlocker.isAd(request.url)) AdBlocker.emptyResponse() else null
             }
 
             override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
@@ -390,7 +401,7 @@ class MainActivity : AppCompatActivity() {
                 fun take(uri: Uri?) {
                     if (handled || uri == null) return
                     handled = true
-                    if (isAllowedHost(uri.host)) webView.loadUrl(uri.toString())
+                    if (isNavigableHost(uri.host)) webView.loadUrl(uri.toString())
                     else toast("已阻擋彈出視窗")
                     handler.post { temp.destroy() }
                 }
@@ -424,6 +435,9 @@ class MainActivity : AppCompatActivity() {
         val h = host.lowercase()
         return ALLOWED_HOST_KEYWORDS.any { h.contains(it) }
     }
+
+    private fun isNavigableHost(host: String?): Boolean =
+        isAllowedHost(host) || (host != null && host.lowercase() in AUTH_HOSTS)
 
     /** Runs a __gimyNav expression in the top frame (injecting the script if needed). */
     private fun evalNav(expr: String, cb: ((String?) -> Unit)? = null) {
@@ -714,15 +728,21 @@ class MainActivity : AppCompatActivity() {
             customView != null -> hideCustomView()
             playerMode -> exitPlayerMode()
             cursorMode -> setCursorMode(false)
-            webView.canGoBack() -> webView.goBack()
-            else -> {
-                val now = SystemClock.uptimeMillis()
-                if (now - lastBackPress < 2000) finish()
-                else {
-                    lastBackPress = now
-                    toast("再按一次返回鍵離開")
-                }
-            }
+            // An open popup menu on the page (e.g. "換線路") is closed first.
+            else -> evalNav("__gimyNav.back()") { r -> if (r != "true") pageBack() }
+        }
+    }
+
+    private fun pageBack() {
+        if (webView.canGoBack()) {
+            webView.goBack()
+            return
+        }
+        val now = SystemClock.uptimeMillis()
+        if (now - lastBackPress < 2000) finish()
+        else {
+            lastBackPress = now
+            toast("再按一次返回鍵離開")
         }
     }
 

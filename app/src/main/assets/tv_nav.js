@@ -160,17 +160,22 @@
   var cache = null;
   var dirty = true;
   var cur = null;
-  var lastHover = null;
+  var dlgReturn = null;   // element focused before a popup dialog opened
+  var dlgTimer = 0;
+  var autoTimer = 0;
 
-  function markDirty() { dirty = true; }
-  function observe() {
-    try {
-      new MutationObserver(markDirty).observe(document.documentElement, {
-        childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'style', 'hidden']
-      });
-    } catch (e) { /* ignore */ }
+  function markDirty() {
+    dirty = true;
+    if (!dlgTimer) dlgTimer = setTimeout(checkDialog, 180);
   }
-  if (document.documentElement) observe();
+  // Observe the document node itself: at document-start there is no
+  // <html> element yet, so observing documentElement would silently fail and
+  // the element cache would never be refreshed.
+  try {
+    new MutationObserver(markDirty).observe(document, {
+      childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'style', 'hidden']
+    });
+  } catch (e) { /* ignore */ }
   window.addEventListener('resize', markDirty);
 
   function isTextInput(el) {
@@ -211,11 +216,58 @@
     return true;
   }
 
+  function hereUrl() { return location.href.split('#')[0]; }
+
+  /** [el] contains a visible element matching [sel] (hidden ones don't count). */
+  function hasUsable(el, sel) {
+    var list = el.querySelectorAll(sel);
+    for (var i = 0; i < list.length && i < 30; i++) if (usable(list[i])) return true;
+    return false;
+  }
+
+  /** Highlighted entry of a list (current episode, selected tab ...). */
+  function isMarked(el) {
+    if (el.hasAttribute('aria-current')) return true;
+    if (el.getAttribute('aria-selected') === 'true' || el.getAttribute('aria-pressed') === 'true') return true;
+    return /(^|\s)(active|current|cur|on|selected)(\s|$)/i.test(el.className || '');
+  }
+
+  function realHref(a) {
+    var h = a.getAttribute('href') || '';
+    return !!h && h.charAt(0) !== '#' && h.toLowerCase().indexOf('javascript:') !== 0;
+  }
+
+  /*
+   * Cloudflare Turnstile ("verify you are human"). The checkbox lives in a
+   * closed shadow root, so it is invisible to querySelectorAll: focus its host
+   * element instead and tap where the checkbox is drawn.
+   */
+  function challengeBox() {
+    var el = document.querySelector('.cf-turnstile');
+    if (el) {
+      var r0 = el.getBoundingClientRect();
+      if (r0.width >= 100 && r0.height >= 40) { el.__gimyTs = true; return el; }
+    }
+    if (!window._cf_chl_opt && !document.querySelector('script[src*="/cdn-cgi/challenge-platform/"]')) return null;
+    var divs = document.querySelectorAll('div');
+    for (var i = 0; i < divs.length; i++) {
+      var d = divs[i];
+      if (d.children.length || d.textContent.trim()) continue;
+      var r = d.getBoundingClientRect();
+      if (r.height >= 50 && r.height <= 100 && r.width >= 250) { d.__gimyTs = true; return d; }
+    }
+    return null;
+  }
+
   function collect() {
     if (!dirty && cache) return cache;
     ensureStyle();
     var list = [];
     var seen = new Set();
+    var here = hereUrl();
+    var cardLinks = new Map();
+    var ts = challengeBox();
+    if (ts) { seen.add(ts); list.push(ts); }
     var prim = document.querySelectorAll(PRIMARY);
     for (var i = 0; i < prim.length; i++) {
       var el = prim[i];
@@ -225,6 +277,20 @@
       if (el.tagName === 'A') {
         var href = el.getAttribute('href') || '';
         if ((href === '#' || href === '') && !el.onclick && !el.className && !el.textContent.trim()) continue;
+        if (realHref(el)) {
+          var abs = el.href.split('#')[0];
+          // Links to the page we are on (title, cover...) are dead ends,
+          // except the highlighted entry of a list (current episode).
+          if (abs === here && !isMarked(el) && !el.hasAttribute('onclick')) continue;
+          // Cards with two links to the same page (poster + title): keep one.
+          var par = el.parentElement;
+          if (par && par.getElementsByTagName('a').length <= 3) {
+            var hs = cardLinks.get(par);
+            if (hs && hs.indexOf(abs) >= 0) continue;
+            if (!hs) cardLinks.set(par, hs = []);
+            hs.push(abs);
+          }
+        }
       }
       seen.add(el);
       list.push(el);
@@ -234,7 +300,7 @@
       var s = sec[j];
       if (seen.has(s)) continue;
       if (s.closest('a[href],button')) continue;
-      if (s.querySelector(PRIMARY)) continue;
+      if (hasUsable(s, PRIMARY)) continue;
       seen.add(s);
       list.push(s);
     }
@@ -269,18 +335,21 @@
 
   function score(a, b, dir) {
     var major, minor, align;
+    // Leaving a very wide element (player, description box) vertically:
+    // enter the next row at its start, like reading, not in its middle.
+    var wide = a.w > window.innerWidth * 0.5;
     switch (dir) {
       case 'down':
         if (b.cy <= a.cy + 1 || b.t <= a.t + 1) return -1;
         major = Math.max(0, b.t - a.b);
         minor = Math.max(0, b.l - a.r, a.l - b.r);
-        align = Math.abs(b.cx - a.cx);
+        align = wide ? Math.abs(b.l - a.l) : Math.abs(b.cx - a.cx);
         return major + minor * 2 + align * 0.15;
       case 'up':
         if (b.cy >= a.cy - 1 || b.b >= a.b - 1) return -1;
         major = Math.max(0, a.t - b.b);
         minor = Math.max(0, b.l - a.r, a.l - b.r);
-        align = Math.abs(b.cx - a.cx);
+        align = wide ? Math.abs(b.l - a.l) : Math.abs(b.cx - a.cx);
         return major + minor * 2 + align * 0.15;
       case 'right':
         if (b.cx <= a.cx + 1 || b.l <= a.l + 1) return -1;
@@ -298,6 +367,15 @@
         return major + minor * 4 + align * 0.3;
     }
     return -1;
+  }
+
+  /** Fixed or sticky (stays on screen while the page scrolls). */
+  function isFixed(el) {
+    for (var n = 0; el && el !== document.body && n < 20; n++, el = el.parentElement) {
+      var p = getComputedStyle(el).position;
+      if (p === 'fixed' || p === 'sticky') return true;
+    }
+    return false;
   }
 
   function inViewport(r) {
@@ -343,21 +421,112 @@
     return sb > 2 || before > 2;
   }
 
+  /** Top-left visible element, page content before fixed bars. */
   function firstVisible(items) {
-    var best = null, bestS = Infinity;
+    var best = null, bestS = Infinity, fixedBest = null, fixedS = Infinity;
     for (var i = 0; i < items.length; i++) {
-      if (!usable(items[i])) continue;
       var r = rectOf(items[i]);
       if (!inViewport(r) || r.t < 0) continue;
       var s = r.t * 2 + r.l;
+      if ((s >= bestS && s >= fixedS) || !usable(items[i])) continue;
+      if (isFixed(items[i])) {
+        if (s < fixedS) { fixedS = s; fixedBest = items[i]; }
+        continue;
+      }
       if (s < bestS) { bestS = s; best = items[i]; }
     }
-    return best;
+    return best || fixedBest;
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Popup dialogs (e.g. the "switch line" / "player" menus)             */
+  /* ------------------------------------------------------------------ */
+
+  function openDialog() {
+    var ds = document.querySelectorAll('dialog[open],[role=dialog],[role=alertdialog],[aria-modal=true]');
+    for (var i = ds.length - 1; i >= 0; i--) {
+      var d = ds[i];
+      if (d.hidden) continue;
+      var r = d.getBoundingClientRect();
+      if (r.width < 60 || r.height < 40) continue;
+      var cs = getComputedStyle(d);
+      if (cs.display === 'none' || cs.visibility === 'hidden' || +cs.opacity === 0) continue;
+      // Only real popups: modal, or something that can be closed.
+      if (d.tagName !== 'DIALOG' && d.getAttribute('aria-modal') !== 'true' && !closeButton(d)) continue;
+      return d;
+    }
+    return null;
+  }
+
+  function closeButton(d) {
+    return d.querySelector('[class*=close],[aria-label*="關閉"],[aria-label*="关闭"],[aria-label*=close i],[data-dismiss],[data-close]');
+  }
+
+  function dialogItems(d, items) {
+    var out = [];
+    for (var i = 0; i < items.length; i++) {
+      if (d.contains(items[i]) && usable(items[i])) out.push(items[i]);
+    }
+    return out;
+  }
+
+  function initialItem(list) {
+    for (var i = 0; i < list.length; i++) if (isMarked(list[i])) return list[i];
+    // Skip the close button if there is anything else.
+    for (var j = 0; j < list.length; j++) if (!/close/i.test(list[j].className || '')) return list[j];
+    return list[0];
+  }
+
+  /** Moves the focus into a popup when it opens and back when it closes. */
+  function checkDialog() {
+    dlgTimer = 0;
+    if (playerEl) return;
+    var d = openDialog();
+    if (d) {
+      if (cur && d.contains(cur) && curValid()) return;
+      var list = dialogItems(d, collect());
+      if (!list.length) return;
+      if (cur && !d.contains(cur) && cur.isConnected) dlgReturn = cur;
+      setFocus(initialItem(list), true);
+    } else if (dlgReturn) {
+      var back = dlgReturn;
+      dlgReturn = null;
+      if (!curValid() && back.isConnected && usable(back)) setFocus(back, true);
+    }
+  }
+
+  function closeDialog(d) {
+    var c = closeButton(d);
+    if (c) { c.click(); }
+    else if (d.tagName === 'DIALOG' && d.close) { d.close(); }
+    else {
+      var opts = { key: 'Escape', code: 'Escape', keyCode: 27, which: 27, bubbles: true };
+      d.dispatchEvent(new KeyboardEvent('keydown', opts));
+      document.dispatchEvent(new KeyboardEvent('keydown', opts));
+    }
+    markDirty();
   }
 
   function move(dir) {
     var items = collect();
+    var dlg = openDialog();
+    if (dlg) {
+      var inDlg = dialogItems(dlg, items);
+      if (inDlg.length) {
+        if (!cur || !dlg.contains(cur) || !curValid()) {
+          if (cur && !dlg.contains(cur) && cur.isConnected) dlgReturn = cur;
+          setFocus(initialItem(inDlg));
+          return 'moved';
+        }
+        items = inDlg;
+      }
+    } else if (dlgReturn) {
+      checkDialog();
+      if (curValid()) return 'moved';
+    }
     if (!curValid()) {
+      var ts = challengeBox();
+      if (ts && usable(ts)) { setFocus(ts); return 'moved'; }
       var f = firstVisible(items);
       if (f) { setFocus(f); return 'moved'; }
       if (dir === 'up' || dir === 'down') {
@@ -366,17 +535,34 @@
       return 'edge';
     }
     var a = rectOf(cur);
-    var best = null, bestS = Infinity, bestR = null;
+    var curFixed = isFixed(cur);
+    var cands = [];
     for (var i = 0; i < items.length; i++) {
       var el = items[i];
       if (el === cur || el.contains(cur) || cur.contains(el)) continue;
       var b = rectOf(el);
       if (b.w < 4 || b.h < 4) continue;
+      // From a fixed bar only go to what is on screen (not to content that
+      // has scrolled away underneath it).
+      if (curFixed && !inViewport(b)) continue;
       var s = score(a, b, dir);
-      if (s < 0 || s >= bestS) continue;
-      if (!usable(el)) continue;
-      bestS = s; best = el; bestR = b;
+      if (s >= 0) cands.push({ el: el, s: s, r: b });
     }
+    cands.sort(function (x, y) { return x.s - y.s; });
+    // Fixed elements (header, side menu, "back to top" button) stay on screen
+    // while the page scrolls under them; from page content they are only a
+    // fallback, otherwise the focus gets stuck on them.
+    var best = null, bestR = null, fixedBest = null;
+    for (var c = 0; c < cands.length && c < 60; c++) {
+      if (!usable(cands[c].el)) continue;
+      if (!curFixed && isFixed(cands[c].el)) {
+        if (!fixedBest) fixedBest = cands[c];
+        continue;
+      }
+      best = cands[c].el; bestR = cands[c].r;
+      break;
+    }
+    if (!best && fixedBest) { best = fixedBest.el; bestR = fixedBest.r; }
     var vh = window.innerHeight;
     if (best && (dir === 'up' || dir === 'down')) {
       // The next element is far away: scroll first so the content in
@@ -407,6 +593,8 @@
       if (cs.display === 'none' || cs.visibility === 'hidden') continue;
       var area = r.width * r.height;
       if (el.tagName === 'VIDEO') area *= 1.3;
+      // Inside the site's player box (#player-frame, .watch-player ...).
+      try { if (el.closest('[id*=player i],[class*=player i]')) area *= 1.5; } catch (e) { /* old engines */ }
       if (area > bestA) { bestA = area; best = el; }
     }
     return best;
@@ -511,27 +699,70 @@
     else a.click();
   }
 
+  function shown(el) {
+    var r = el.getBoundingClientRect();
+    if (r.width === 0 && r.height === 0) return false; // display:none somewhere above
+    return getComputedStyle(el).visibility !== 'hidden';
+  }
+
+  /** The <a> that follows [item] (an <a> or the <li> holding it) in its list. */
+  function nextInList(item) {
+    var here = hereUrl();
+    for (var n = item.nextElementSibling; n; n = n.nextElementSibling) {
+      var a = n.tagName === 'A' ? n : n.querySelector('a[href]');
+      if (a && realHref(a) && a.href.split('#')[0] !== here && shown(a)) return a;
+    }
+    return null;
+  }
+
+  /** Looks like a list of episodes (not a menu, tabs or a pager)? */
+  function episodeList(list) {
+    var name = (list.className || '') + ' ' + (list.id || '');
+    if (/pag/i.test(name)) return false;
+    if (/ep|play|juji|series|集/i.test(name)) return true;
+    var as = list.querySelectorAll('a'), num = 0;
+    for (var i = 0; i < as.length; i++) if (/\d/.test(as[i].textContent)) num++;
+    return as.length >= 3 && num >= as.length * 0.6;
+  }
+
   function nextEpisode() {
+    var here = hereUrl();
+    // 1. An explicit "next episode" link (gmtv.app: .updown a[data-step=next]).
+    var explicit = document.querySelectorAll('a[data-step=next]');
+    for (var e = 0; e < explicit.length; e++) {
+      if (realHref(explicit[e]) && explicit[e].href.split('#')[0] !== here) { goLink(explicit[e]); return true; }
+    }
     var links = document.querySelectorAll('a');
     var re = /下一集|下集|下一話|下一话|next\s*ep/i;
+    var hidden = null;
     for (var i = 0; i < links.length; i++) {
       var t = (links[i].textContent || links[i].title || '').trim();
-      if (t.length < 12 && re.test(t)) {
-        var h = links[i].getAttribute('href') || '';
-        if (h && h !== '#' && links[i].href !== location.href) { goLink(links[i]); return true; }
+      if (t.length < 12 && re.test(t) && realHref(links[i]) && links[i].href.split('#')[0] !== here) {
+        if (shown(links[i])) { goLink(links[i]); return true; }
+        if (!hidden) hidden = links[i];
       }
     }
-    // Fallback: the link to the current page inside an episode list -> next sibling.
-    var here = location.href.split('#')[0];
+    if (hidden) { goLink(hidden); return true; }
+    // 2. The current episode inside a visible episode list -> the one after it.
+    //    (A list = at least 3 links side by side; hidden line tabs are skipped.)
+    var marked = [];
     for (var k = 0; k < links.length; k++) {
-      if (links[k].href.split('#')[0] !== here) continue;
-      var li = links[k].closest('li') || links[k];
-      var next = li.nextElementSibling;
-      while (next) {
-        var a = next.tagName === 'A' ? next : next.querySelector('a[href]');
-        if (a && a.href && a.href !== location.href) { goLink(a); return true; }
-        next = next.nextElementSibling;
+      var a = links[k];
+      var self = a.href && a.href.split('#')[0] === here;
+      if (!self && !isMarked(a)) continue;
+      var item = (a.parentElement && a.parentElement.tagName === 'LI') ? a.parentElement : a;
+      var list = item.parentElement;
+      if (!list || list.children.length < 3 || !shown(a) || !episodeList(list)) continue;
+      if (self) {
+        var nx = nextInList(item);
+        if (nx) { goLink(nx); return true; }
+        return false; // last episode
       }
+      marked.push(item);
+    }
+    for (var m = 0; m < marked.length; m++) {
+      var nm = nextInList(marked[m]);
+      if (nm) { goLink(nm); return true; }
     }
     return false;
   }
@@ -558,6 +789,10 @@
         });
       }
       var r = el.getBoundingClientRect();
+      if (el.__gimyTs) {
+        // Turnstile widget: the checkbox is drawn ~21px from its left edge.
+        return JSON.stringify({ k: 'tap', x: r.left + 21, y: r.top + Math.min(r.height, 65) / 2, vw: window.innerWidth });
+      }
       var l = Math.max(0, r.left), t = Math.max(0, r.top);
       var rr = Math.min(window.innerWidth, r.right), b = Math.min(window.innerHeight, r.bottom);
       if (rr <= l || b <= t) { el.scrollIntoView({ block: 'center' }); r = el.getBoundingClientRect(); l = r.left; t = r.top; rr = r.right; b = r.bottom; }
@@ -593,15 +828,33 @@
     player: function (on) { return String(playerMode(on)); },
     hasPlayer: function () { return String(!!findPlayer()); },
 
-    /** Put the focus on the video player (if the page has one). */
+    /**
+     * Put the focus on the video player (or on a Cloudflare "verify you are
+     * human" box). Players are often inserted by script after the page has
+     * loaded, so keep looking for a few seconds until the user moves.
+     */
     focusPlayer: function () {
-      if (curValid()) return 'false';
-      var p = findPlayer();
-      if (!p) return 'false';
-      var r = p.getBoundingClientRect();
-      if (r.width < window.innerWidth * 0.45) return 'false';
-      setFocus(p);
-      return 'true';
+      clearTimeout(autoTimer);
+      var tries = 0;
+      function attempt() {
+        if (curValid()) return false;
+        var ts = challengeBox();
+        if (ts && usable(ts)) { markDirty(); setFocus(ts); return true; }
+        var p = findPlayer();
+        if (p && p.getBoundingClientRect().width >= window.innerWidth * 0.45) { setFocus(p); return true; }
+        if (++tries < 16) autoTimer = setTimeout(attempt, 500);
+        return false;
+      }
+      return String(attempt());
+    },
+
+    /** Back key: close an open popup first. 'true' when something was closed. */
+    back: function () {
+      var d = openDialog();
+      if (d) { closeDialog(d); return 'true'; }
+      var b = document.body;
+      if (b && b.classList.contains('sidebar-open')) { b.classList.remove('sidebar-open'); markDirty(); return 'true'; }
+      return 'false';
     },
 
     nextEp: function () { return String(nextEpisode()); },
