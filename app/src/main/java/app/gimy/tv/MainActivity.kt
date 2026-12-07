@@ -56,6 +56,8 @@ import androidx.core.view.updatePadding
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
+import app.gimy.tv.player.GmtvParser
+import app.gimy.tv.player.PlayerActivity
 import org.json.JSONObject
 import org.json.JSONTokener
 import java.net.URLEncoder
@@ -86,6 +88,7 @@ class MainActivity : AppCompatActivity() {
         private const val PREF_LAST_URL = "last_url"
         private const val PREF_TEXT_ZOOM = "text_zoom"
         private const val PREF_HELP_SHOWN = "help_shown"
+        private const val PREF_NATIVE_PLAYER = "native_player"
         private val TEXT_ZOOMS = intArrayOf(100, 115, 130, 150, 175, 85)
         private const val NO_SCRIPT = "__NOSCRIPT__"
     }
@@ -128,6 +131,13 @@ class MainActivity : AppCompatActivity() {
     private var lastVideoPaused = true
     private var cursorModeButton: Button? = null
     private var playerModeButton: Button? = null
+    private var nativePlayerButton: Button? = null
+
+    /** Page shown in the WebView, readable from WebView background threads. */
+    @Volatile private var currentPageUrl: String? = null
+
+    /** Episode pages the user chose to play in the web page instead of natively. */
+    private val webPlaybackUrls = java.util.Collections.synchronizedSet(HashSet<String>())
 
     private val hideOsd = Runnable { osd.visibility = View.GONE }
     private val centerLongPress = Runnable {
@@ -136,6 +146,20 @@ class MainActivity : AppCompatActivity() {
             openMenu()
         }
     }
+
+    private val playerLauncher =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            val url = result.data?.getStringExtra(PlayerActivity.EXTRA_URL) ?: return@registerForActivityResult
+            if (result.resultCode == PlayerActivity.RESULT_WEB_PLAYBACK) {
+                // Play this episode with the site's own player, maximised.
+                webPlaybackUrls.add(pageKey(url))
+                resumePlayerAfterLoad = true
+                if (pageKey(webView.url) == pageKey(url)) webView.reload() else webView.loadUrl(url)
+            } else if (pageKey(webView.url) != pageKey(url)) {
+                // Another episode was chosen in the player: show its page.
+                webView.loadUrl(url)
+            }
+        }
 
     private val voiceLauncher =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -322,10 +346,17 @@ class MainActivity : AppCompatActivity() {
                 view: WebView,
                 request: WebResourceRequest,
             ): WebResourceResponse? {
-                return if (AdBlocker.isAd(request.url)) AdBlocker.emptyResponse() else null
+                if (AdBlocker.isAd(request.url)) return AdBlocker.emptyResponse()
+                // With the native player the site's player iframe is not needed:
+                // don't let it load (and preload the video) in the background.
+                if (!request.isForMainFrame && request.url.host == "v.attzy.com" &&
+                    request.url.path.orEmpty().startsWith("/pe/") && useNativeFor(currentPageUrl)
+                ) return AdBlocker.emptyResponse()
+                return null
             }
 
             override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
+                currentPageUrl = url
                 progressBar.visibility = View.VISIBLE
                 if (playerMode) {
                     // The new document has no maximised player yet.
@@ -347,6 +378,7 @@ class MainActivity : AppCompatActivity() {
                     }
                     return
                 }
+                if (useNativeFor(url)) evalNav("__gimyNav.nativeButton(true)")
                 if (resumePlayerAfterLoad) {
                     resumePlayerAfterLoad = false
                     enterPlayerMode(play = true, retries = 12)
@@ -430,6 +462,41 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    // ---------------------------------------------------------------------
+    // Native player
+    // ---------------------------------------------------------------------
+
+    private fun nativePlayerEnabled() = prefs.getBoolean(PREF_NATIVE_PLAYER, true)
+
+    private fun nativePlayerLabel() = if (nativePlayerEnabled()) "🎬  原生播放器：開" else "🎬  原生播放器：關"
+
+    private fun pageKey(url: String?): String = url?.substringBefore('#').orEmpty()
+
+    /** Episode page that should be played by the native player (callable from any thread). */
+    private fun useNativeFor(url: String?): Boolean =
+        nativePlayerEnabled() && GmtvParser.isWatchUrl(url) && pageKey(url) !in webPlaybackUrls
+
+    private fun openNativePlayer(url: String?): Boolean {
+        if (url == null || !GmtvParser.isWatchUrl(url)) return false
+        if (playerMode) exitPlayerMode()
+        videoCmd("pause")
+        playerLauncher.launch(PlayerActivity.intent(this, url, webView.settings.userAgentString))
+        return true
+    }
+
+    /** Plays the current page natively if it is an episode page; false otherwise. */
+    private fun openNativeFromPage(): Boolean =
+        customView == null && !playerMode && useNativeFor(webView.url) && openNativePlayer(webView.url)
+
+    private fun toggleNativePlayer() {
+        val on = !nativePlayerEnabled()
+        prefs.edit().putBoolean(PREF_NATIVE_PLAYER, on).apply()
+        webPlaybackUrls.clear()
+        nativePlayerButton?.text = nativePlayerLabel()
+        toast(if (on) "影片改用原生播放器" else "影片改用網頁播放器")
+        if (GmtvParser.isWatchUrl(webView.url)) webView.reload()
+    }
+
     private fun isAllowedHost(host: String?): Boolean {
         if (host.isNullOrEmpty()) return false
         val h = host.lowercase()
@@ -488,6 +555,9 @@ class MainActivity : AppCompatActivity() {
             }
 
             "playfail" -> lastVideoPaused = true
+
+            // The page's "play" button (added by tv_nav.js on episode pages).
+            "native-play" -> openNativePlayer(webView.url)
         }
     }
 
@@ -532,12 +602,12 @@ class MainActivity : AppCompatActivity() {
             }
 
             KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.KEYCODE_HEADSETHOOK -> {
-                if (down && event.repeatCount == 0) videoCmd("toggle")
+                if (down && event.repeatCount == 0 && !openNativeFromPage()) videoCmd("toggle")
                 return true
             }
 
             KeyEvent.KEYCODE_MEDIA_PLAY -> {
-                if (down && event.repeatCount == 0) videoCmd("play")
+                if (down && event.repeatCount == 0 && !openNativeFromPage()) videoCmd("play")
                 return true
             }
 
@@ -620,7 +690,7 @@ class MainActivity : AppCompatActivity() {
         when (o.optString("k")) {
             "none" -> navKey("down")
             "input" -> showTextInput(o.optString("v"), o.optString("p"), o.optBoolean("pw"))
-            "player" -> enterPlayerMode(play = true)
+            "player" -> if (!openNativeFromPage()) enterPlayerMode(play = true)
             "tap" -> tapAt(x, y)
         }
     }
@@ -910,10 +980,11 @@ class MainActivity : AppCompatActivity() {
         item("➡  下一頁") { if (webView.canGoForward()) webView.goForward() }
         item("🔄  重新整理") { webView.reload() }
         playerModeButton = item("⛶  全螢幕播放") {
-            if (playerMode) exitPlayerMode() else enterPlayerMode(play = true)
+            if (playerMode) exitPlayerMode() else if (!openNativeFromPage()) enterPlayerMode(play = true)
         }
         item("⏭  下一集") { nextEpisode() }
         cursorModeButton = item("🖱  游標模式") { setCursorMode(!cursorMode) }
+        nativePlayerButton = item(nativePlayerLabel()) { toggleNativePlayer() }
         item("🔠  字體大小") { cycleTextZoom() }
         item("❓  操作說明") { showHelp() }
         item("⬆  檢查更新（v${updater.currentVersion}）") { updater.checkNow() }
@@ -1051,12 +1122,17 @@ class MainActivity : AppCompatActivity() {
             • 長按確認鍵 / 選單鍵，或在最左邊再按左鍵：開啟功能選單
             • 返回鍵：回上一頁（在首頁連按兩次離開）
 
-            全螢幕播放時
+            原生播放器（影片頁上的「▶ 播放」）
             • 左 / 右：快退 / 快進 10 秒（按住加速）
-            • 確認鍵：暫停 / 播放
-            • 上 / 下：顯示播放進度
-            • 返回鍵：離開全螢幕
-            • 遙控器的「下一首」鍵：下一集
+            • 確認鍵：暫停 / 播放；長按確認鍵：選單
+            • 上：換線路、選集、下一集；下：顯示進度
+            • 返回鍵：離開播放器
+            • 播完自動播下一集，下次會從上次看到的地方繼續
+            • 線路壞掉會自動換下一條；選單可改用網頁播放
+
+            網頁全螢幕播放時（原生播放器關閉時）
+            • 左 / 右：快退 / 快進 10 秒，確認鍵：暫停 / 播放
+            • 上 / 下：顯示播放進度，返回鍵：離開全螢幕
 
             游標模式（選單中開啟）
             • 方向鍵移動滑鼠游標，確認鍵點擊
@@ -1066,7 +1142,9 @@ class MainActivity : AppCompatActivity() {
             """
             • 右下角按鈕：開啟功能選單（搜尋、全螢幕播放、下一集…）
             • 頁面頂端往下拉：重新整理
-            • 「全螢幕播放」會把影片放大到整個畫面並自動橫向
+            • 影片頁按「▶ 播放」：用原生播放器全螢幕播放（自動橫向、記住進度、自動下一集）
+            • 播放器右上角按鈕：換線路、選集、改用網頁播放
+            • 選單中可關閉原生播放器，改回網頁播放
             • 返回鍵：離開全螢幕 / 回上一頁
             """.trimIndent()
         }

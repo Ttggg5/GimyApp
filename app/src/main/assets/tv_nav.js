@@ -141,7 +141,15 @@
     'width:100vw !important;height:100vh !important;max-width:none !important;max-height:none !important;' +
     'min-width:0 !important;min-height:0 !important;margin:0 !important;padding:0 !important;border:0 !important;' +
     'transform:none !important;z-index:2147483647 !important;background:#000 !important;outline:none !important;box-shadow:none !important;}' +
-    'video.__gimy-player{object-fit:contain !important;}';
+    'video.__gimy-player{object-fit:contain !important;}' +
+    '#__gimy-native-play{position:absolute !important;left:0;top:0;right:0;bottom:0;width:100%;height:100%;' +
+    'z-index:2147483000 !important;display:flex;flex-direction:column;align-items:center;justify-content:center;' +
+    'gap:12px;margin:0;padding:0;border:0;border-radius:inherit;cursor:pointer;color:#fff;font-size:20px;' +
+    'background-color:#000;background-size:cover;background-position:center;' +
+    'box-shadow:inset 0 0 0 2000px rgba(0,0,0,.45);-webkit-tap-highlight-color:transparent;}' +
+    '#__gimy-native-play .__gimy-np-icon{width:84px;height:84px;border-radius:50%;background:rgba(255,193,7,.95);' +
+    'color:#000;font-size:38px;line-height:84px;text-align:center;padding-left:6px;box-sizing:border-box;}' +
+    '#__gimy-native-play .__gimy-np-text{font-weight:bold;text-shadow:0 1px 4px #000;}';
 
   function ensureStyle() {
     if (document.getElementById('__gimy-style')) return;
@@ -272,8 +280,12 @@
     var ts = challengeBox();
     if (ts) { seen.add(ts); list.push(ts); }
     var prim = document.querySelectorAll(PRIMARY);
+    var npBox = document.getElementById(NP_ID);
+    npBox = npBox && npBox.parentElement;
     for (var i = 0; i < prim.length; i++) {
       var el = prim[i];
+      // The site's (unused) player under the native player button.
+      if (npBox && el.tagName === 'IFRAME' && npBox.contains(el)) continue;
       // Skip things nested inside another link/button – the outer one wins.
       var outer = el.parentElement && el.parentElement.closest('a[href],button');
       if (outer) continue;
@@ -480,9 +492,51 @@
     return list[0];
   }
 
+  /* ------------------------------------------------------------------ */
+  /* Native player button (episode pages)                               */
+  /* ------------------------------------------------------------------ */
+
+  var NP_ID = '__gimy-native-play';
+  var nativeWanted = false;
+
+  /** Covers the site's player (#player-frame) with a "play" button for the app's player. */
+  function nativeButton(on) {
+    var old = document.getElementById(NP_ID);
+    if (!on) {
+      nativeWanted = false;
+      if (old) old.remove();
+      markDirty();
+      return true;
+    }
+    nativeWanted = true;
+    var pf = document.getElementById('player-frame');
+    if (!pf) return false;
+    if (old && pf.contains(old)) return true;
+    if (old) old.remove();
+    ensureStyle();
+    var b = document.createElement('button');
+    b.id = NP_ID;
+    b.type = 'button';
+    b.setAttribute('aria-label', '播放');
+    b.innerHTML = '<span class="__gimy-np-icon">\u25B6</span><span class="__gimy-np-text">播放</span>';
+    var pic = pf.getAttribute('data-pic');
+    if (pic && /^https?:/i.test(pic)) b.style.backgroundImage = 'url("' + pic.replace(/["\\]/g, '') + '")';
+    b.addEventListener('click', function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      bridge({ t: 'native-play' });
+    }, true);
+    if (getComputedStyle(pf).position === 'static') pf.style.position = 'relative';
+    pf.appendChild(b);
+    markDirty();
+    return true;
+  }
+
   /** Moves the focus into a popup when it opens and back when it closes. */
   function checkDialog() {
     dlgTimer = 0;
+    // The site may re-render its player box: put the button back.
+    if (nativeWanted && !document.getElementById(NP_ID)) nativeButton(true);
     if (!navActive) return;
     if (playerEl) return;
     var d = openDialog();
@@ -846,6 +900,8 @@
         if (curValid()) return false;
         var ts = challengeBox();
         if (ts && usable(ts)) { markDirty(); setFocus(ts); return true; }
+        var nb = document.getElementById(NP_ID);
+        if (nb && usable(nb)) { markDirty(); setFocus(nb); return true; }
         var p = findPlayer();
         if (p && p.getBoundingClientRect().width >= window.innerWidth * 0.45) { setFocus(p); return true; }
         if (++tries < 16) autoTimer = setTimeout(attempt, 500);
@@ -853,6 +909,9 @@
       }
       return String(attempt());
     },
+
+    /** Show (true) or remove (false) the native player button on an episode page. */
+    nativeButton: function (on) { return String(nativeButton(on)); },
 
     /** Back key: close an open popup first. 'true' when something was closed. */
     back: function () {

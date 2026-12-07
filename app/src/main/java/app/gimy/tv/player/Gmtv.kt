@@ -1,0 +1,217 @@
+package app.gimy.tv.player
+
+import org.json.JSONObject
+import org.jsoup.Jsoup
+import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.URI
+import java.net.URL
+import java.net.URLEncoder
+
+/*
+ * How gmtv.app delivers a video (see docs/stream-research.md):
+ *
+ *   1. GET /watch/<code>        -> #player-frame[data-pk], episode list, next link
+ *   2. GET /api.php/pk/q?k=<pk> -> {"c":200,"l":[{"s":sid,"n":nid,"u":url}, ...]}
+ *   3. Most "u" are already m3u8. "Parse" lines (qsvip-..., JD-..., ...) need
+ *      GET https://v.attzy.com/ap/<mode>/api.php?url=<u> -> {"code":200,"url":m3u8}
+ *   4. Play the m3u8 with any non-empty User-Agent (no Referer / cookies needed).
+ */
+
+data class Episode(val name: String, val url: String, val active: Boolean)
+
+data class WatchPage(
+    val url: String,
+    val title: String,
+    val pk: String,
+    val vodId: Long?,
+    val poster: String?,
+    val episodes: List<Episode>,
+    val nextUrl: String?,
+    val prevUrl: String?,
+) {
+    val episodeName: String get() = episodes.firstOrNull { it.active }?.name.orEmpty()
+    val displayTitle: String get() = listOf(title, episodeName).filter { it.isNotBlank() }.joinToString("　")
+}
+
+/** One source ("線路") of the current episode, in the site's order. */
+data class Line(val index: Int, val sid: Int, val nid: Int, val rawUrl: String) {
+    val mode: String get() = GmtvParser.modeOf(rawUrl)
+    val name: String get() = "線路 ${index + 1}"
+    val supported: Boolean get() = mode != "ns" && (mode != "yt" || rawUrl.matches(HTTP_URL))
+
+    companion object {
+        private val HTTP_URL = Regex("^https?://.+", RegexOption.IGNORE_CASE)
+    }
+}
+
+class StreamException(message: String, val code: Int = 0) : IOException(message)
+
+/** Pure parsing, no network or Android classes: unit-tested with the saved pages. */
+object GmtvParser {
+
+    /** Same hosts as the site's player-engine.js modeOf(). */
+    private val PARSE_HOSTS = listOf(
+        "iqiyi.com", "bilibili.com", "v.qq.com", "sohu.com", "pptv.com",
+        "letv.com", "xigua.com", "mgtv.com", "v.youku.com",
+    )
+
+    fun modeOf(url: String): String = when {
+        "JD-" in url || "JDQM-" in url || "JDHG-" in url -> "jd"
+        "qsvip-" in url -> "qs"
+        "NS4K-" in url || "NSYS-" in url -> "ns"
+        "itdog-" in url -> "lb"
+        PARSE_HOSTS.any { it in url } -> "lb"
+        else -> "yt"
+    }
+
+    fun isWatchUrl(url: String?): Boolean {
+        if (url == null) return false
+        return try {
+            val u = URI(url)
+            val host = u.host?.lowercase() ?: return false
+            (host.contains("gmtv") || host.contains("gimy")) && (u.path ?: "").startsWith("/watch/")
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    fun parseWatchPage(html: String, pageUrl: String): WatchPage {
+        val doc = Jsoup.parse(html, pageUrl)
+        val frame = doc.getElementById("player-frame")
+        val ep = frame?.attr("data-ep").orEmpty()
+        val title = doc.selectFirst("h1.watch-title a")?.text()?.trim().takeUnless { it.isNullOrEmpty() }
+            ?: doc.selectFirst("h1.watch-title")?.text()?.trim().takeUnless { it.isNullOrEmpty() }
+            ?: doc.title().substringBefore(" - ").trim()
+        val episodes = doc.select(".episodes-grid a[href]").mapNotNull { a ->
+            val href = a.absUrl("href")
+            if (href.isEmpty() || !realHref(a.attr("href"))) null
+            else Episode(a.text().trim(), href, a.hasClass("active"))
+        }
+        val next = doc.selectFirst("a[data-step=next]")?.takeIf { realHref(it.attr("href")) }?.absUrl("href")
+        val prev = (doc.selectFirst("a[data-step=prev]")
+            ?: doc.select(".updown a").firstOrNull { "上" in it.text() })
+            ?.takeIf { realHref(it.attr("href")) }?.absUrl("href")
+        return WatchPage(
+            url = pageUrl,
+            title = title,
+            pk = frame?.attr("data-pk").orEmpty(),
+            vodId = Regex("^(\\d+)-\\d+-\\d+$").find(ep)?.groupValues?.get(1)?.toLongOrNull(),
+            poster = frame?.attr("data-pic")?.takeIf { it.isNotBlank() },
+            episodes = episodes,
+            nextUrl = next?.takeIf { it.isNotEmpty() },
+            prevUrl = prev?.takeIf { it.isNotEmpty() },
+        )
+    }
+
+    private fun realHref(h: String): Boolean {
+        val t = h.trim()
+        return t.isNotEmpty() && !t.startsWith("#") && !t.startsWith("javascript:", ignoreCase = true)
+    }
+
+    /** Parses /api.php/pk/q. Throws [StreamException] with the site's error code. */
+    fun parseLines(json: String): List<Line> {
+        val o = try {
+            JSONObject(json.substring(json.indexOf('{').coerceAtLeast(0)))
+        } catch (e: Exception) {
+            throw StreamException("線路資料格式不正確")
+        }
+        val c = o.optInt("c")
+        if (c != 200) throw StreamException("線路查詢失敗（$c）", c)
+        val arr = o.optJSONArray("l") ?: throw StreamException("線路資料格式不正確")
+        val out = ArrayList<Line>()
+        for (i in 0 until arr.length()) {
+            val l = arr.optJSONObject(i) ?: continue
+            val u = l.optString("u")
+            if (u.isBlank()) continue
+            out.add(Line(out.size, l.optInt("s"), l.optInt("n"), u))
+        }
+        return out
+    }
+
+    /** Parses /ap/<mode>/api.php; returns the m3u8 URL or throws. */
+    fun parseResolver(text: String): String {
+        val o = try {
+            JSONObject(text.substring(text.indexOf('{').coerceAtLeast(0)))
+        } catch (e: Exception) {
+            throw StreamException("解析線路回應格式不正確")
+        }
+        val url = o.optString("url")
+        if (o.optInt("code") != 200 || !url.matches(Regex("^https?://.+", RegexOption.IGNORE_CASE))) {
+            throw StreamException("解析線路失敗（${o.optString("msg").ifBlank { o.optString("code") }}）")
+        }
+        // The site treats this host as a failed resolution as well.
+        if (url.contains("//api.huaqi.pro", ignoreCase = true)) throw StreamException("解析線路失敗")
+        return url
+    }
+}
+
+/** Network side. Blocking calls: run off the main thread. */
+class GmtvClient(private val userAgent: String) {
+
+    companion object {
+        const val PLAYER_ORIGIN = "https://v.attzy.com"
+    }
+
+    /** Loads a watch page and its lines. Retries once when the page key is stale (403). */
+    fun load(pageUrl: String): Pair<WatchPage, List<Line>> {
+        repeat(2) { attempt ->
+            val (finalUrl, html) = get(pageUrl, accept = "text/html")
+            val page = GmtvParser.parseWatchPage(html, finalUrl)
+            if (page.pk.isEmpty()) throw StreamException("頁面上找不到播放器資訊（網站可能改版）")
+            val origin = URI(finalUrl).let { "${it.scheme}://${it.host}" }
+            val api = "$origin/api.php/pk/q?k=" + URLEncoder.encode(page.pk, "UTF-8")
+            try {
+                val (_, json) = get(api, accept = "application/json", referer = finalUrl)
+                val lines = GmtvParser.parseLines(json)
+                if (lines.isEmpty()) throw StreamException("這一集沒有可用的線路")
+                return page to lines
+            } catch (e: StreamException) {
+                if (e.code == 403 && attempt == 0) return@repeat // key expired: reload the page
+                if (e.code == 404) throw StreamException("找不到這一集", 404)
+                throw e
+            }
+        }
+        throw StreamException("播放金鑰已失效，請稍後再試")
+    }
+
+    /** Turns a line into a playable m3u8 URL. */
+    fun resolve(line: Line): String {
+        if (!line.supported) throw StreamException("${line.name} 不支援")
+        if (line.mode == "yt") return line.rawUrl
+        val url = "$PLAYER_ORIGIN/ap/${line.mode}/api.php?url=" + URLEncoder.encode(line.rawUrl, "UTF-8")
+        return GmtvParser.parseResolver(get(url, accept = "application/json").second)
+    }
+
+    /** Returns (final URL after redirects, body). Error bodies become [StreamException] with the HTTP code. */
+    private fun get(url: String, accept: String, referer: String? = null): Pair<String, String> {
+        val conn = (URL(url).openConnection() as HttpURLConnection).apply {
+            connectTimeout = 15_000
+            readTimeout = 20_000
+            instanceFollowRedirects = true
+            setRequestProperty("User-Agent", userAgent) // required: some hosts reject requests without one
+            setRequestProperty("Accept", accept)
+            setRequestProperty("Accept-Language", "zh-TW,zh;q=0.9")
+            if (referer != null) setRequestProperty("Referer", referer)
+        }
+        try {
+            val code = conn.responseCode
+            val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+            val body = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+            if (code !in 200..299) {
+                // The pk API answers errors as JSON ({"c":403}); keep its code.
+                throw StreamException(
+                    when (code) {
+                        403 -> "伺服器拒絕存取（403）"
+                        404 -> "找不到（404）"
+                        else -> "連線失敗（HTTP $code）"
+                    },
+                    code,
+                )
+            }
+            return conn.url.toString() to body
+        } finally {
+            conn.disconnect()
+        }
+    }
+}
