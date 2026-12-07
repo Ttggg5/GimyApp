@@ -163,6 +163,9 @@
   var dlgReturn = null;   // element focused before a popup dialog opened
   var dlgTimer = 0;
   var autoTimer = 0;
+  // Set once the remote (D-pad) is used. Until then nothing is focused
+  // automatically, so touch users never see the focus frame.
+  var navActive = false;
 
   function markDirty() {
     dirty = true;
@@ -480,6 +483,7 @@
   /** Moves the focus into a popup when it opens and back when it closes. */
   function checkDialog() {
     dlgTimer = 0;
+    if (!navActive) return;
     if (playerEl) return;
     var d = openDialog();
     if (d) {
@@ -508,6 +512,7 @@
   }
 
   function move(dir) {
+    navActive = true;
     var items = collect();
     var dlg = openDialog();
     if (dlg) {
@@ -834,6 +839,7 @@
      * loaded, so keep looking for a few seconds until the user moves.
      */
     focusPlayer: function () {
+      navActive = true; // only called by the app on TVs
       clearTimeout(autoTimer);
       var tries = 0;
       function attempt() {
