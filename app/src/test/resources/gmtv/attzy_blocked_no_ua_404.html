@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="color-scheme" content="light dark">
+<title>Aw, Snap!</title>
+<style>
+html{--bg:#f2f2f2;--title:#333;--text:#646464;--link:#4d90fe;--btn:#4d90fe;--btn-active:#357ae8;--btn-text:#fff;--icon:#4a4a4a}
+@media (prefers-color-scheme:dark){html:not([data-theme=light]){--bg:#202124;--title:#e8eaed;--text:#9aa0a6;--link:#8ab4f8;--btn:#8ab4f8;--btn-active:#aecbfa;--btn-text:#202124;--icon:#9aa0a6}}
+html[data-theme=dark]{--bg:#202124;--title:#e8eaed;--text:#9aa0a6;--link:#8ab4f8;--btn:#8ab4f8;--btn-active:#aecbfa;--btn-text:#202124;--icon:#9aa0a6}
+html,body{margin:0;min-height:100%;background:var(--bg)}
+body{display:flex;align-items:center;justify-content:center;min-height:100vh;box-sizing:border-box;padding:24px;color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,"PingFang SC","PingFang TC","Microsoft YaHei","Microsoft JhengHei","Noto Sans CJK SC",Helvetica,Arial,sans-serif;font-size:14px;line-height:1.7;word-wrap:break-word;-webkit-font-smoothing:antialiased}
+.wrapper{box-sizing:border-box;width:100%;max-width:600px;margin-bottom:8vh}
+.icon{display:block;width:72px;height:60px;margin:0 0 28px;color:var(--icon)}
+h1{color:var(--title);font-size:26px;font-weight:500;line-height:1.3;margin:0 0 20px}
+p{margin:0 0 14px}
+a{color:var(--link);text-decoration:none}
+a:hover{text-decoration:underline}
+.nav{margin-top:40px;overflow:hidden}
+button{float:right;border:0;border-radius:2px;box-sizing:border-box;background:var(--btn);color:var(--btn-text);cursor:pointer;font:500 13px/1.4 inherit;font-family:inherit;margin:0;padding:7px 18px;min-width:72px;user-select:none;box-shadow:0 1px 1px rgba(0,0,0,.12)}
+button:hover{box-shadow:0 1px 3px rgba(0,0,0,.25)}
+button:active{background:var(--btn-active)}
+button:focus-visible{outline:2px solid var(--btn);outline-offset:2px}
+@media (max-width:700px){body{padding:24px 10%}}
+@media (max-width:420px){button{float:none;width:100%;padding:12px 24px;font-size:14px}}
+</style>
+</head>
+<body>
+<div class="wrapper">
+<svg class="icon" viewBox="0 0 72 60" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"><path d="M6 55V8h22l4 4h34v43z"/><path d="M20 27l9 9M29 27l-9 9M43 27l9 9M52 27l-9 9"/><path d="M27 47q9-7 18 0"/></g></svg>
+<h1 id="h">Aw, Snap!</h1>
+<p id="d">Something went wrong while displaying this webpage. Closing other tabs or programs may free up memory, which may help.</p>
+<p id="s">If you see this frequently, try these <a href="#" id="l">suggestions</a>.</p>
+<div class="nav"><button type="button" id="r">Reload</button></div>
+</div>
+<script>
+(function(){
+  var sp=new URLSearchParams(location.search),lang=(sp.get('lang')||navigator.language||'').toLowerCase();
+  var q=sp.get('theme');if(q==='dark'||q==='light')document.documentElement.setAttribute('data-theme',q);
+  var T={
+    'zh-tw':{title:'糟糕！',d:'顯示這個網頁時發生錯誤。關閉不需要的應用程式和分頁會釋放更多記憶體，可能有所幫助。',s:'如果您經常看到這個頁面，請參考這些說明：',l:'建議',r:'重新載入'},
+    'zh-cn':{title:'喔唷，崩溃啦！',d:'显示此网页时出错。关闭其他标签页或程序可能有助于释放内存。',s:'如果经常看到此页面，请参考以下',l:'建议',r:'重新加载'}
+  };
+  var k=/^zh-?(tw|hk|mo|hant)/.test(lang)?'zh-tw':(/^zh/.test(lang)?'zh-cn':'');
+  if(k){var t=T[k];document.documentElement.lang=k==='zh-tw'?'zh-Hant':'zh-Hans';document.title=t.title;document.getElementById('h').textContent=t.title;document.getElementById('d').textContent=t.d;document.getElementById('s').firstChild.textContent=t.s;document.getElementById('l').textContent=t.l;document.getElementById('s').lastChild.textContent='。';document.getElementById('r').textContent=t.r;}
+  document.getElementById('r').addEventListener('click',function(){location.reload();});
+  document.getElementById('l').addEventListener('click',function(e){e.preventDefault();location.reload();});
+}());
+</script>
+</body>
+</html>

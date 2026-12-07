@@ -122,3 +122,5 @@ keyPassword=...
 - 廣告：每個播放頁都載入 `ads.superad.cc`；手機 / 觸控裝置另外載入 `/template/gimytv/js/mt11.js`
   → `llvpn.com`（Monetag 點擊彈出廣告）→ `rtmark.net`、`luugy.com`。頁面上沒有看得到的廣告區塊。
   部分線路的影片開頭本身就有廣告畫面，這是影片內容，擋不掉。
+- 影片網址：播放頁 `#player-frame[data-pk]` → `GET /api.php/pk/q?k=<pk>` 就能拿到各線路的 m3u8（純 HTTP，只需要 User-Agent）。
+  詳見 [docs/stream-research.md](docs/stream-research.md)，驗證腳本是 `tools/extract_stream.py`。
