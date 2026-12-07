@@ -143,3 +143,4 @@ keyPassword=...
   部分線路的影片開頭本身就有廣告畫面，這是影片內容，擋不掉。
 - 影片網址：播放頁 `#player-frame[data-pk]` → `GET /api.php/pk/q?k=<pk>` 就能拿到各線路的 m3u8（純 HTTP，只需要 User-Agent）。
   詳見 [docs/stream-research.md](docs/stream-research.md)，驗證腳本是 `tools/extract_stream.py`。
+- 首頁、分類、篩選、排行、搜尋的 HTML 結構與 Cloudflare 搜尋驗證：詳見 [docs/browse-research.md](docs/browse-research.md)，驗證腳本是 `tools/browse_extract.py`。

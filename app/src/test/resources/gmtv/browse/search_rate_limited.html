@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<title>請不要頻繁操作，搜索時間間隔為5秒前</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+.jp{width:100%;height:100vh;height:100svh;position:relative;background:#111}
+.jp-bg{width:100%;height:100%;background:url(https://media2.giphy.com/media/v1.Y2lkPTc5MGI3NjExYm02amp1amIxcmVjd3JidDB1aHFpZmprbHV5bXU2d2ZwanhuZ2FmaSZlcD12MV9pbnRlcm5hbF9naWZfYnlfaWQmY3Q9Zw/H6cmWzp6LGFvqjidB7/giphy.gif) center/cover no-repeat;opacity:.9}
+.jp-in{position:absolute;inset:0;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#DEDEDE;text-align:center;padding:24px;user-select:none}
+.jp-mark{font-size:clamp(84px,26vw,177px);font-weight:800;line-height:1;letter-spacing:-2px;margin-bottom:1.5rem;text-shadow:0 2px 24px rgba(0,0,0,.45)}
+.jp-msg{font-size:clamp(17px,4.6vw,20px);font-weight:400;letter-spacing:.9px;line-height:1.6;margin-bottom:2rem;text-shadow:0 1px 12px rgba(0,0,0,.5)}
+.jp-btn{color:#d8d8d8;text-decoration:none;padding:15px 25px;background:#2f2f2f;border-radius:9999px;cursor:pointer;transition:all 350ms ease-in-out;font-size:15px}
+.jp-btn:hover{background:#1d1d1d}
+.jp-sub{margin-top:1.25rem;font-size:13px;color:rgba(255,255,255,.65)}
+</style>
+</head>
+<body>
+<div class="jp">
+  <div class="jp-bg"></div>
+  <div class="jp-in">
+    <div class="jp-mark">!</div>
+    <div class="jp-msg">請不要頻繁操作，搜索時間間隔為5秒前</div>
+    <a href="javascript:history.back(-1);" class="jp-btn" id="jp-go">立即前往</a>
+    <div class="jp-sub">頁面將於 <b id="jp-w">3</b> 秒後自動跳轉</div>  </div>
+</div>
+<script>
+(function(){
+  var el = document.getElementById('jp-w');
+  var n = el ? (parseInt(el.innerHTML,10) || 3) : 3;
+  var href = document.getElementById('jp-go').href;
+  var t = setInterval(function(){
+    --n; if (el) el.innerHTML = n;
+    if(n <= 0){ clearInterval(t); location.href = href; }
+  },1000);
+})();
+</script>
+</body>
+</html>
