@@ -5,4 +5,10 @@
     <dimen name="detail_poster_h">180dp</dimen>
     <dimen name="detail_title">22sp</dimen>
     <dimen name="episode_min_w">88dp</dimen>
+    <dimen name="card_w">112dp</dimen>
+    <dimen name="card_text">13sp</dimen>
+    <dimen name="screen_padding">16dp</dimen>
+    <dimen name="row_padding">10dp</dimen>
+    <dimen name="row_title">17sp</dimen>
+    <dimen name="tab_text">16sp</dimen>
 </resources>

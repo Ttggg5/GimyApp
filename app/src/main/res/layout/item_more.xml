@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="@dimen/card_w"
+    android:layout_height="wrap_content"
+    android:background="@drawable/card_bg"
+    android:clickable="true"
+    android:focusable="true"
+    android:padding="6dp">
+
+    <app.gimy.tv.browse.PosterImageView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@drawable/more_bg"
+        android:duplicateParentState="true"
+        android:importantForAccessibility="no" />
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center"
+        android:layout_marginBottom="24dp"
+        android:duplicateParentState="true"
+        android:text="更多 ›"
+        android:textColor="@color/on_focus_text"
+        android:textSize="16sp"
+        android:textStyle="bold" />
+</FrameLayout>

@@ -56,6 +56,7 @@ import androidx.core.view.updatePadding
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
+import app.gimy.tv.browse.BrowseActivity
 import app.gimy.tv.browse.DetailActivity
 import app.gimy.tv.player.GmtvParser
 import app.gimy.tv.player.PlayerActivity
@@ -68,6 +69,9 @@ class MainActivity : AppCompatActivity() {
 
     companion object {
         const val HOME_URL = "https://gmtv.app/"
+
+        /** Intent extra (with a /watch/ URL as data): play it with the site's own player. */
+        const val EXTRA_WEB_PLAYBACK = "web_playback"
 
         /**
          * Used only when the page has no search box we can fill in.
@@ -233,6 +237,7 @@ class MainActivity : AppCompatActivity() {
         buildMenu()
         setupWebView()
 
+        if (savedInstanceState == null) markWebPlayback(intent)
         if (savedInstanceState != null) {
             webView.restoreState(savedInstanceState)
         } else {
@@ -257,6 +262,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        markWebPlayback(intent)
         val url = intent.dataString
         if (url != null && isAllowedHost(Uri.parse(url).host)) webView.loadUrl(url)
     }
@@ -488,7 +494,16 @@ class MainActivity : AppCompatActivity() {
 
     private fun nativePlayerEnabled() = prefs.getBoolean(PREF_NATIVE_PLAYER, true)
 
-    private fun nativePlayerLabel() = if (nativePlayerEnabled()) "🎬  原生播放器：開" else "🎬  原生播放器：關"
+    private fun nativePlayerLabel() = if (nativePlayerEnabled()) "🎬  原生介面：開" else "🎬  原生介面：關"
+
+    /** Coming from the native screens with "play in the web page". */
+    private fun markWebPlayback(intent: Intent?) {
+        val url = intent?.dataString ?: return
+        if (intent.getBooleanExtra(EXTRA_WEB_PLAYBACK, false) && GmtvParser.isWatchUrl(url)) {
+            webPlaybackUrls.add(pageKey(url))
+            resumePlayerAfterLoad = true
+        }
+    }
 
     private fun pageKey(url: String?): String = url?.substringBefore('#').orEmpty()
 
@@ -513,7 +528,13 @@ class MainActivity : AppCompatActivity() {
         prefs.edit().putBoolean(PREF_NATIVE_PLAYER, on).apply()
         webPlaybackUrls.clear()
         nativePlayerButton?.text = nativePlayerLabel()
-        toast(if (on) "影片改用原生播放器" else "影片改用網頁播放器")
+        if (on) {
+            // Back to the native home screen.
+            startActivity(Intent(this, BrowseActivity::class.java))
+            finish()
+            return
+        }
+        toast("改用網頁版介面與網頁播放器")
         if (GmtvParser.isWatchUrl(webView.url)) webView.reload()
     }
 
