@@ -120,6 +120,10 @@ class PlayerActivity : AppCompatActivity() {
     private var shownOnce = false
     private var seekDelta = 0L
     private var speed = 1f
+    private val prefs by lazy { getSharedPreferences("gimy", MODE_PRIVATE) }
+
+    /** "過濾影片廣告": prefer lines without ads and cut inserted ad segments. */
+    private fun adFilterOn() = prefs.getBoolean(AdFilter.PREF, true)
 
     private val hideControlsTask = Runnable { hideControls() }
     private val hideBubbleTask = Runnable {
@@ -174,7 +178,9 @@ class PlayerActivity : AppCompatActivity() {
             .setConnectTimeoutMs(15_000)
             .setReadTimeoutMs(20_000)
         player = ExoPlayer.Builder(this)
-            .setMediaSourceFactory(DefaultMediaSourceFactory(http))
+            .setMediaSourceFactory(DefaultMediaSourceFactory(AdSkippingDataSource.Factory(http, ::adFilterOn) { n, secs ->
+                main.post { showBubble(R.drawable.ic_block, "已跳過 $n 段廣告（約 ${secs.toInt()} 秒）", 2500) }
+            }))
             .setSeekBackIncrementMs(10_000)
             .setSeekForwardIncrementMs(10_000)
             .setHandleAudioBecomingNoisy(true)
@@ -353,7 +359,8 @@ class PlayerActivity : AppCompatActivity() {
         btnEpisodes.visibility = if (p.episodes.size > 1) View.VISIBLE else View.GONE
         val preferred = store.preferredSid(p.vodId)
         val start = l.indexOfFirst { it.sid == preferred && it.supported }.takeIf { it >= 0 }
-            ?: l.indexOfFirst { it.supported }
+            ?: lineOrder().firstOrNull { l[it].supported }
+            ?: -1
         if (start < 0) {
             showLoadFailure("這一集沒有 App 支援的線路")
             return
@@ -446,8 +453,10 @@ class PlayerActivity : AppCompatActivity() {
     /** The current line does not work: try the next one, like the site does. */
     private fun onLineFailed(reason: String, positionMs: Long) {
         val failed = lines.getOrNull(lineIndex)
-        val next = (lineIndex + 1 until lines.size).firstOrNull { lines[it].supported }
-            ?: (0 until lineIndex).firstOrNull { lines[it].supported }
+        // Next line in preference order (ad-free first when filtering), wrapping around.
+        val order = lineOrder()
+        val at = order.indexOf(lineIndex)
+        val next = (order.drop(at + 1) + order.take(at.coerceAtLeast(0))).firstOrNull { lines[it].supported }
         if (next != null && autoSwitches < MAX_AUTO_SWITCH) {
             autoSwitches++
             showBubble(R.drawable.ic_swap, "${failed?.name ?: "線路"} 無法播放，改用 ${lines[next].name}", 2500)
@@ -694,6 +703,7 @@ class PlayerActivity : AppCompatActivity() {
         p.nextUrl?.let { actions += "下一集" to { playNext() } }
         p.prevUrl?.let { actions += "上一集" to { playPrevious() } }
         actions += "播放速度（${speedLabel(speed)}）" to { chooseSpeed() }
+        actions += "過濾影片廣告（${if (adFilterOn()) "開" else "關"}）" to { toggleAdFilter() }
         actions += "從頭播放" to { player.seekTo(0); player.play() }
         actions += "用網頁播放" to { webPlayback() }
         showPanel(p.displayTitle, actions.map { PanelItem(it.first) }) { actions[it].second() }
@@ -702,7 +712,13 @@ class PlayerActivity : AppCompatActivity() {
     private fun chooseLine() {
         if (lines.isEmpty()) return
         val items = lines.mapIndexed { i, l ->
-            PanelItem(if (l.supported) l.name else "${l.name}（不支援）", selected = i == lineIndex, enabled = l.supported)
+            val tag = when {
+                !l.supported -> "（不支援）"
+                AdFilter.rank(l) == 0 -> "（無廣告）"
+                AdFilter.rank(l) == 2 -> "（有廣告）"
+                else -> ""
+            }
+            PanelItem(l.name + tag, selected = i == lineIndex, enabled = l.supported)
         }
         showPanel("換線路", items) { i ->
             if (!lines[i].supported || i == lineIndex) return@showPanel
@@ -719,6 +735,16 @@ class PlayerActivity : AppCompatActivity() {
         showPanel("選集", p.episodes.map { PanelItem(it.name, selected = it.active) }) { i ->
             if (!p.episodes[i].active) load(p.episodes[i].url)
         }
+    }
+
+    private fun lineOrder(): List<Int> = if (adFilterOn()) AdFilter.order(lines) else lines.indices.toList()
+
+    /** Applies at once: the current line restarts where it was, with or without ads. */
+    private fun toggleAdFilter() {
+        val on = !adFilterOn()
+        prefs.edit().putBoolean(AdFilter.PREF, on).apply()
+        showBubble(R.drawable.ic_block, if (on) "過濾影片廣告：開" else "過濾影片廣告：關", 1500)
+        if (lineIndex >= 0 && player.playbackState != Player.STATE_IDLE) playLine(lineIndex, player.currentPosition)
     }
 
     private fun speedLabel(s: Float) = if (s == 1f) "1.0x" else "${s}x"

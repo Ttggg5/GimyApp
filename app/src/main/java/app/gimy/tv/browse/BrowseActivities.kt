@@ -43,6 +43,7 @@ import app.gimy.tv.GimyApplication
 import app.gimy.tv.MainActivity
 import app.gimy.tv.R
 import app.gimy.tv.UpdateManager
+import app.gimy.tv.player.AdFilter
 import app.gimy.tv.ui.OptionSheet
 import org.json.JSONObject
 import org.json.JSONTokener
@@ -370,6 +371,11 @@ class BrowseActivity : BaseBrowseActivity() {
     private fun showOptions() {
         val o = ArrayList<OptionSheet.Option>()
         if (!isTv) o += OptionSheet.Option("外觀", R.drawable.ic_palette, detail = themeName()) { chooseTheme() }
+        val adsOn = getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean(AdFilter.PREF, true)
+        o += OptionSheet.Option("過濾影片廣告", R.drawable.ic_block, detail = if (adsOn) "開" else "關") {
+            getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(AdFilter.PREF, !adsOn).apply()
+            Toast.makeText(this, if (!adsOn) "過濾影片廣告：開（優先選無廣告線路、跳過插入的廣告）" else "過濾影片廣告：關", Toast.LENGTH_SHORT).show()
+        }
         o += OptionSheet.Option("檢查更新", R.drawable.ic_update, detail = "v${updater.currentVersion}") { updater.checkNow() }
         o += OptionSheet.Option("操作說明", R.drawable.ic_help) { showHelp() }
         o += OptionSheet.Option("離開", R.drawable.ic_exit) { finish() }
