@@ -3,6 +3,7 @@ package app.gimy.tv.smoke
 import android.content.Intent
 import android.net.Uri
 import android.os.Looper
+import android.view.View
 import androidx.test.core.app.ApplicationProvider
 import app.gimy.tv.MainActivity
 import app.gimy.tv.browse.BrowseActivity
@@ -78,6 +79,38 @@ class ScreensStartTest {
     @Test @Config(qualifiers = "television") fun playerTvFromUnreachablePhone() = start<app.gimy.tv.player.PlayerActivity>(
         playerIntent().putExtra(app.gimy.tv.player.PlayerActivity.EXTRA_SOURCE, "http://127.0.0.1:1/g/none")
     )
+
+    /** TV search: opening it focuses the search box; a search empties the box. */
+    @Test @Config(qualifiers = "television") fun tvSearchFocusAndClear() {
+        prefs.edit().putBoolean(BrowseActivity.PREF_NATIVE, true).commit()
+        val c = Robolectric.buildActivity(BrowseActivity::class.java).setup()
+        shadowOf(Looper.getMainLooper()).idle()
+        val a = c.get()
+        val nav = a.findViewById<android.view.ViewGroup>(app.gimy.tv.R.id.nav)
+        nav.getChildAt(0).performClick() // "搜尋"
+        shadowOf(Looper.getMainLooper()).idle()
+        val search = a.supportFragmentManager.fragments.first { it.isVisible } as app.gimy.tv.browse.SearchFragment
+        fun find(v: View): android.widget.EditText? = when (v) {
+            is android.widget.EditText -> v
+            is android.view.ViewGroup -> (0 until v.childCount).firstNotNullOfOrNull { find(v.getChildAt(it)) }
+            else -> null
+        }
+        val input = find(search.requireView())!!
+        assertTrue("search box focused", input.isFocused)
+        // Rail -> content lands in the box, even if focus first goes elsewhere (e.g. a result).
+        nav.getChildAt(1).isFocusableInTouchMode = true
+        nav.getChildAt(1).requestFocus()
+        val result = android.widget.Button(a).also { it.isFocusableInTouchMode = true; (input.parent as android.view.ViewGroup).addView(it) }
+        result.requestFocus()
+        shadowOf(Looper.getMainLooper()).idle()
+        assertTrue("came back to the box", input.isFocused)
+        input.setText("兩京十五日")
+        input.onEditorAction(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH)
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals("", input.text.toString())
+        assertTrue(input.hint.toString().contains("兩京十五日"))
+        c.pause().stop().destroy()
+    }
 
     @Test fun remoteControl() = start<app.gimy.tv.cast.RemoteControlActivity>(
         app.gimy.tv.cast.RemoteControlActivity.intent(ctx, app.gimy.tv.cast.CastDevice("客廳電視", "127.0.0.1", 1))

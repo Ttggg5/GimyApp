@@ -147,7 +147,7 @@ abstract class ListFragment : Fragment(R.layout.fragment_list) {
         }
 
     /** First focusable view in the list (for the remote). */
-    fun focusContent(): Boolean {
+    open fun focusContent(): Boolean {
         if (view == null) return false
         val first = list.getChildAt(0) ?: return false
         return findFocusable(first)?.requestFocus() ?: false
@@ -480,6 +480,7 @@ class SearchFragment : GridFragment() {
     override val style: CardStyle get() = if (isTv) CardStyle.GRID else CardStyle.LIST
     private lateinit var input: EditText
     private var retriedRateLimit = false
+    private var lastQuery = ""
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
@@ -525,6 +526,14 @@ class SearchFragment : GridFragment() {
         }
     }
 
+    /** TV: entering the search screen starts in the search box. */
+    override fun focusContent(): Boolean {
+        if (!::input.isInitialized || view == null) return false
+        return input.requestFocus()
+    }
+
+    fun isInput(v: View?): Boolean = ::input.isInitialized && v === input
+
     fun focusInput(showKeyboard: Boolean) {
         if (!::input.isInitialized) return
         input.requestFocus()
@@ -538,10 +547,16 @@ class SearchFragment : GridFragment() {
         if (q.isEmpty()) return
         requireContext().getSystemService(InputMethodManager::class.java)?.hideSoftInputFromWindow(input.windowToken, 0)
         retriedRateLimit = false
+        lastQuery = q
+        if (isTv) {
+            // TV: typing with the remote is slow; start the next search from an empty box.
+            input.setText("")
+            input.hint = "「$q」的搜尋結果　·　輸入新的關鍵字"
+        }
         load(BrowseParser.searchUrl(q))
     }
 
-    override fun emptyText() = "找不到「${input.text.toString().trim()}」相關的影片"
+    override fun emptyText() = "找不到「$lastQuery」相關的影片"
 
     override fun fetch(url: String, first: Boolean) {
         // One search request every 5 s (site rule): wait if needed.

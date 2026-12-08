@@ -316,6 +316,11 @@ class BrowseActivity : BaseBrowseActivity() {
     private fun setupRail() {
         window.decorView.viewTreeObserver.addOnGlobalFocusChangeListener { old, new ->
             val nowIn = inRail(new)
+            // Rail -> search screen: start in the search box, not on a result.
+            if (!nowIn && new != null && inRail(old)) {
+                val search = currentFragment() as? SearchFragment
+                if (search != null && !search.isInput(new) && search.focusContent()) return@addOnGlobalFocusChangeListener
+            }
             if (nowIn && !inRail(old) && old != null) {
                 // Coming from the content: land on the current section, not the nearest item.
                 val cur = nav.getChildAt(current)
