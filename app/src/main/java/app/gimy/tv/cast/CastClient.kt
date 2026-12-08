@@ -84,8 +84,8 @@ object CastClient {
 
     fun info(d: CastDevice): JSONObject = request(d, "GET", "/info", null)
 
-    fun play(d: CastDevice, pageUrl: String, positionMs: Long) =
-        request(d, "POST", "/play", JSONObject().put("url", pageUrl).put("position", positionMs))
+    fun play(d: CastDevice, pageUrl: String, positionMs: Long, source: String? = null) =
+        request(d, "POST", "/play", JSONObject().put("url", pageUrl).put("position", positionMs).apply { if (source != null) put("source", source) })
 
     fun status(d: CastDevice): JSONObject = request(d, "GET", "/status", null)
 

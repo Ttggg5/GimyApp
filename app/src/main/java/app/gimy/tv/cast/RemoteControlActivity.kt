@@ -75,6 +75,7 @@ class RemoteControlActivity : AppCompatActivity() {
         findViewById<View>(R.id.next).setOnClickListener { send("next") }
         findViewById<View>(R.id.stop).setOnClickListener {
             send("stop")
+            PhoneStreamService.stop(applicationContext) // was streaming a downloaded episode
             finish()
         }
         seek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {

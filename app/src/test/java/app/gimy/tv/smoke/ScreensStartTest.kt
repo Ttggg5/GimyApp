@@ -74,6 +74,11 @@ class ScreensStartTest {
         c.pause().stop().destroy()
     }
 
+    /** TV asked to play a phone's downloaded copy, but the phone does not answer: falls back to the site. */
+    @Test @Config(qualifiers = "television") fun playerTvFromUnreachablePhone() = start<app.gimy.tv.player.PlayerActivity>(
+        playerIntent().putExtra(app.gimy.tv.player.PlayerActivity.EXTRA_SOURCE, "http://127.0.0.1:1/g/none")
+    )
+
     @Test fun remoteControl() = start<app.gimy.tv.cast.RemoteControlActivity>(
         app.gimy.tv.cast.RemoteControlActivity.intent(ctx, app.gimy.tv.cast.CastDevice("客廳電視", "127.0.0.1", 1))
     )

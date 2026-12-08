@@ -21,7 +21,8 @@ import java.util.concurrent.Executors
 interface RemotePlayer {
     fun remoteStatus(): JSONObject
     fun remoteControl(action: String, value: Long)
-    fun remoteLoad(url: String, positionMs: Long)
+    /** [source]: the phone streams this episode itself (a downloaded one, see [PhoneStream]); null = from the site. */
+    fun remoteLoad(url: String, positionMs: Long, source: String?)
 }
 
 /**
@@ -32,12 +33,13 @@ interface RemotePlayer {
  *
  *   GET  /info     -> {name, version, playing}
  *   GET  /status   -> the player's state (or {playing:false})
- *   POST /play     {url, position}      -> plays an episode page natively
+ *   POST /play     {url, position, source?} -> plays an episode page natively
+ *                  (source: the phone serves its downloaded copy, see PhoneStream)
  *   POST /control  {action, value}      -> toggle / play / pause / seek / seekTo / next / prev / stop
  */
 class CastServer(
     private val context: Context,
-    private val onPlay: (url: String, positionMs: Long) -> Unit,
+    private val onPlay: (url: String, positionMs: Long, source: String?) -> Unit,
 ) {
     companion object {
         const val SERVICE_TYPE = "_gimytv._tcp."
@@ -151,9 +153,13 @@ class CastServer(
                     val url = body.optString("url")
                     if (url.isBlank()) return respond(sock, 400, JSONObject().put("error", "url"))
                     val pos = body.optLong("position", 0L)
+                    // Only a phone on the local network, plain http.
+                    val source = body.optString("source").takeIf { s ->
+                        s.startsWith("http://") && runCatching { isLocal(InetAddress.getByName(java.net.URI(s).host)) }.getOrDefault(false)
+                    }
                     onMain {
                         val p = player
-                        if (p != null) p.remoteLoad(url, pos) else onPlay(url, pos)
+                        if (p != null) p.remoteLoad(url, pos, source) else onPlay(url, pos, source)
                     }
                     respond(sock, 200, JSONObject().put("ok", true))
                 }

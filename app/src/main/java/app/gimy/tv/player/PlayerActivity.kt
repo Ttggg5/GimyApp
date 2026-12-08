@@ -69,6 +69,9 @@ class PlayerActivity : AppCompatActivity(), RemotePlayer {
         /** Start here (ms) instead of the saved position, e.g. when sent from a phone. */
         const val EXTRA_START_MS = "start_ms"
 
+        /** TV: a phone that streams its downloaded copy (see PhoneStream), tried before the site. */
+        const val EXTRA_SOURCE = "phone_source"
+
         /** The user asked to play [EXTRA_URL] in the web page instead. */
         const val RESULT_WEB_PLAYBACK = RESULT_FIRST_USER
 
@@ -132,7 +135,9 @@ class PlayerActivity : AppCompatActivity(), RemotePlayer {
     private var seekDelta = 0L
     private var speed = 1f
     private var startOverrideMs = -1L
-    private var offline = false          // playing a downloaded episode
+    private var offline = false          // playing a downloaded episode (here, or from a phone)
+    private var fromPhone = false        // TV: the phone streams its downloaded copy
+    private var phoneSource: String? = null
     private var currentStream: String? = null
     private var onlineOnly: String? = null // play this page online even if downloaded
     private var btnDownload: View? = null
@@ -216,6 +221,7 @@ class PlayerActivity : AppCompatActivity(), RemotePlayer {
         playerView.keepScreenOn = true
 
         startOverrideMs = intent.getLongExtra(EXTRA_START_MS, -1L)
+        phoneSource = intent.getStringExtra(EXTRA_SOURCE)
         // Phones: send this episode to a TV (TVs receive; they do not send).
         findViewById<View>(R.id.cast).apply {
             visibility = if (isTv) View.GONE else View.VISIBLE
@@ -363,10 +369,20 @@ class PlayerActivity : AppCompatActivity(), RemotePlayer {
         closePanel()
         player.stop()
         offline = false
+        fromPhone = false
         currentStream = null
         showLoading("正在取得影片…")
         val tryOffline = !isTv && url != onlineOnly
+        val source = phoneSource?.takeIf { url != onlineOnly }
         io.execute {
+            // TV: the phone that cast this has the episode downloaded: play its copy.
+            if (source != null) {
+                val remote = runCatching { app.gimy.tv.cast.PhoneStream.lookup(source, url) }.getOrNull()
+                if (remote != null) {
+                    main.post { if (gen == generation && !isFinishing) playFromPhone(remote) }
+                    return@execute
+                }
+            }
             // Downloaded: play from the device, no network needed.
             val download = if (tryOffline) runCatching { Downloads.completed(this, url) }.getOrNull() else null
             val info = download?.let(Downloads::info)
@@ -455,6 +471,20 @@ class PlayerActivity : AppCompatActivity(), RemotePlayer {
         playItem(download.request.toMediaItem().buildUpon(), p, resume)
     }
 
+    /** TV: the episode comes from the phone's downloads over the local network. */
+    private fun playFromPhone(remote: app.gimy.tv.cast.PhoneStream.Remote) {
+        offline = true
+        fromPhone = true
+        lines = emptyList()
+        lineIndex = -1
+        val p = remote.info.toWatchPage { true } // other episodes: from the phone if it has them, else online
+        bindPage(p)
+        subtitleView.text = listOf(p.episodeName, "從手機播放").filter { it.isNotBlank() }.joinToString(" · ")
+        val resume = startOverrideMs.takeIf { it >= 0 }?.also { startOverrideMs = -1 } ?: store.position(p.url)
+        if (resume > 0) showBubble(R.drawable.ic_play, "從 ${formatTime(resume)} 繼續播放", 2500)
+        playItem(MediaItem.Builder().setUri(remote.streamUrl).setMimeType(MimeTypes.APPLICATION_M3U8), p, resume)
+    }
+
     private fun startStream(p: WatchPage, streamUrl: String, positionMs: Long) {
         currentStream = streamUrl
         playItem(
@@ -497,6 +527,19 @@ class PlayerActivity : AppCompatActivity(), RemotePlayer {
 
         override fun onPlayerError(error: PlaybackException) {
             val pos = player.currentPosition
+            if (fromPhone) {
+                hideLoading()
+                showMessage(
+                    "手機的影片無法播放",
+                    "請確認手機和電視連在同一個 Wi‑Fi，手機上的串流沒有停止（${error.errorCodeName}）。",
+                    listOf(
+                        "重試" to { startOverrideMs = pos; load(currentUrl) },
+                        "改用線上播放" to { playOnline(pos) },
+                        "離開" to { finish() },
+                    ),
+                )
+                return
+            }
             if (offline) {
                 hideLoading()
                 showMessage(
@@ -614,8 +657,10 @@ class PlayerActivity : AppCompatActivity(), RemotePlayer {
         }
     }
 
-    override fun remoteLoad(url: String, positionMs: Long) {
+    override fun remoteLoad(url: String, positionMs: Long, source: String?) {
         startOverrideMs = positionMs
+        phoneSource = source
+        onlineOnly = null
         showBubble(R.drawable.ic_cast, "收到其他裝置的播放", 2000)
         load(url)
     }
@@ -706,7 +751,7 @@ class PlayerActivity : AppCompatActivity(), RemotePlayer {
 
     private fun webPlayback() {
         if (offline) {
-            showBubble(R.drawable.ic_download_done, "離線播放中，無法用網頁播放", 2000)
+            showBubble(R.drawable.ic_download_done, if (fromPhone) "從手機播放中，無法用網頁播放" else "離線播放中，無法用網頁播放", 2000)
             return
         }
         savePosition()
@@ -923,7 +968,7 @@ class PlayerActivity : AppCompatActivity(), RemotePlayer {
 
     private fun chooseLine() {
         if (offline) {
-            showBubble(R.drawable.ic_download_done, "離線播放中：使用下載的線路", 2000)
+            showBubble(R.drawable.ic_download_done, if (fromPhone) "從手機播放：使用手機下載的線路" else "離線播放中：使用下載的線路", 2000)
             return
         }
         if (lines.isEmpty()) return

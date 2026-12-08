@@ -75,11 +75,12 @@ class GimyApplication : Application(), ImageLoaderFactory {
     }
 
     private fun startCastServer() {
-        val server = app.gimy.tv.cast.CastServer(this) { url, pos ->
+        val server = app.gimy.tv.cast.CastServer(this) { url, pos, source ->
             // The app is on screen, so it may open the player.
             startActivity(
                 app.gimy.tv.player.PlayerActivity.intent(this, url, AppUa.get(this))
                     .putExtra(app.gimy.tv.player.PlayerActivity.EXTRA_START_MS, pos)
+                    .putExtra(app.gimy.tv.player.PlayerActivity.EXTRA_SOURCE, source)
                     .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
             )
         }

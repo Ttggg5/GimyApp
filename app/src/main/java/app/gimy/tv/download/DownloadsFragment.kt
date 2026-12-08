@@ -132,7 +132,13 @@ class DownloadsFragment : ListFragment() {
         val ctx = requireContext()
         val o = ArrayList<OptionSheet.Option>()
         when (d.state) {
-            Download.STATE_COMPLETED -> o += OptionSheet.Option("播放", R.drawable.ic_play) { host.openPlayer(info.url) }
+            Download.STATE_COMPLETED -> {
+                o += OptionSheet.Option("播放", R.drawable.ic_play) { host.openPlayer(info.url) }
+                // The TV plays this phone's copy over Wi-Fi (no internet needed).
+                o += OptionSheet.Option("在電視上播放", R.drawable.ic_cast) {
+                    app.gimy.tv.cast.CastPicker.show(requireActivity(), info.url, app.gimy.tv.player.PlaybackStore(ctx).position(info.url))
+                }
+            }
             Download.STATE_FAILED -> o += OptionSheet.Option("重試（換一條線路）", R.drawable.ic_refresh) {
                 Downloads.retry(ctx, d) { toast(it) }
             }

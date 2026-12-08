@@ -100,6 +100,34 @@ class DownloadFlowTest {
         }
     }
 
+    private fun get(url: String, range: String? = null): Pair<Int, ByteArray> {
+        val c = java.net.URL(url).openConnection() as java.net.HttpURLConnection
+        if (range != null) c.setRequestProperty("Range", range)
+        return try {
+            val code = c.responseCode
+            code to ((if (code < 400) c.inputStream else c.errorStream)?.use { it.readBytes() } ?: ByteArray(0))
+        } finally {
+            c.disconnect()
+        }
+    }
+
+    @Test
+    fun phoneStreamRewritesEveryLink() {
+        val text = "#EXTM3U\n#EXT-X-KEY:METHOD=AES-128,URI=\"key.bin\"\n#EXT-X-MAP:URI=\"/init.mp4\"\n" +
+            "#EXT-X-STREAM-INF:BANDWIDTH=1\n720p/index.m3u8\n#EXTINF:4.0,\nhttps://cdn.example.com/a/seg1.ts?h=1\n"
+        val out = app.gimy.tv.cast.PhoneStream.rewrite(text, "https://host.example.com/v/master.m3u8", "/g/T").lines()
+        fun dec(link: String) = String(android.util.Base64.decode(link.substringAfterLast('/').substringBefore('.'), android.util.Base64.URL_SAFE or android.util.Base64.NO_PADDING))
+        val key = Regex("URI=\"([^\"]+)\"").find(out[1])!!.groupValues[1]
+        assertTrue(key.startsWith("/g/T/c/s/") && key.endsWith(".bin"))
+        assertEquals("https://host.example.com/v/key.bin", dec(key))
+        assertEquals("https://host.example.com/init.mp4", dec(Regex("URI=\"([^\"]+)\"").find(out[2])!!.groupValues[1]))
+        assertTrue(out[4].startsWith("/g/T/c/p/")) // variant playlist
+        assertEquals("https://host.example.com/v/720p/index.m3u8", dec(out[4]))
+        assertTrue(out[6].startsWith("/g/T/c/s/") && out[6].endsWith(".ts"))
+        assertEquals("https://cdn.example.com/a/seg1.ts?h=1", dec(out[6]))
+        assertEquals("#EXTINF:4.0,", out[5])
+    }
+
     @Test
     fun downloadSkipsAdsAndPlaysOffline() {
         val base = "http://127.0.0.1:${server.localPort}/show/"
@@ -130,6 +158,30 @@ class DownloadFlowTest {
         assertTrue(readAll(offline, base + "master.m3u8").isNotEmpty())
         assertTrue(segment.contentEquals(readAll(offline, base + "seg7.ts")))
         assertTrue(Downloads.usedBytes(ctx) >= 10L * segment.size)
+
+        // Cast: the phone serves the stored copy to a TV on the local network.
+        val source = app.gimy.tv.cast.PhoneStream.start(ctx, "127.0.0.1")
+        try {
+            assertNull(app.gimy.tv.cast.PhoneStream.lookup(source, "https://gmtv.app/watch/not-downloaded"))
+            val remote = app.gimy.tv.cast.PhoneStream.lookup(source, info.url)!!
+            assertEquals("第01集", remote.info.displayName)
+            val master = String(get(remote.streamUrl).second)
+            val mediaLink = master.lines().first { it.isNotBlank() && !it.startsWith("#") }
+            val mediaUrl = java.net.URI(remote.streamUrl).resolve(mediaLink).toString()
+            val tvPlaylist = String(get(mediaUrl).second)
+            val segs = tvPlaylist.lines().filter { it.isNotBlank() && !it.startsWith("#") }
+            assertEquals(10, segs.size)
+            assertTrue(segs.all { it.startsWith("/g/") && it.endsWith(".ts") })
+            val seg = java.net.URI(remote.streamUrl).resolve(segs[7]).toString()
+            assertTrue(segment.contentEquals(get(seg).second))
+            val (code, part) = get(seg, range = "bytes=100-199")
+            assertEquals(206, code)
+            assertTrue(segment.copyOfRange(100, 200).contentEquals(part))
+            // Wrong secret: nothing.
+            assertEquals(404, get(source.substringBeforeLast('/') + "/wrong/lookup?url=x").first)
+        } finally {
+            app.gimy.tv.cast.PhoneStream.stop()
+        }
 
         Downloads.remove(ctx, info.url)
         waitFor("download removed") { Downloads.get(ctx, info.url) == null }

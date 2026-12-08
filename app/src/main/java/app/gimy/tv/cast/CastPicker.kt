@@ -54,13 +54,19 @@ object CastPicker {
             val r = runCatching {
                 val info = CastClient.info(device)
                 val named = device.copy(name = info.optString("name").ifBlank { device.name })
-                CastClient.play(named, pageUrl, positionMs)
-                named
+                // Downloaded on this phone: the TV plays the phone's copy over Wi-Fi.
+                val source = if (app.gimy.tv.download.Downloads.completed(activity, pageUrl) != null) {
+                    val ip = PhoneStream.localAddressTowards(named.host, named.port)
+                    PhoneStream.start(activity, ip).also { PhoneStreamService.start(activity.applicationContext) }
+                } else null
+                CastClient.play(named, pageUrl, positionMs, source)
+                named to (source != null)
             }
             main.post {
                 if (activity.isFinishing) return@post
                 r.fold(
-                    onSuccess = { d ->
+                    onSuccess = { (d, fromPhone) ->
+                        if (fromPhone) Toast.makeText(activity, "電視正在播放這支手機下載的影片（不需要網路）", Toast.LENGTH_LONG).show()
                         activity.startActivity(RemoteControlActivity.intent(activity, d))
                         onStarted()
                     },

@@ -21,6 +21,7 @@ import java.util.concurrent.Executors
 @RunWith(RobolectricTestRunner::class)
 class CastTest {
     private val played = mutableListOf<Pair<String, Long>>()
+    private val sources = mutableListOf<String?>()
     private lateinit var server: CastServer
     private lateinit var device: CastDevice
     private val pool = Executors.newSingleThreadExecutor()
@@ -29,12 +30,12 @@ class CastTest {
         val calls = mutableListOf<String>()
         override fun remoteStatus() = JSONObject().put("active", true).put("title", "兩京十五日").put("position", 1234L)
         override fun remoteControl(action: String, value: Long) { calls += "$action:$value" }
-        override fun remoteLoad(url: String, positionMs: Long) { calls += "load:$url:$positionMs" }
+        override fun remoteLoad(url: String, positionMs: Long, source: String?) { calls += "load:$url:$positionMs:$source" }
     }
 
     @Before
     fun setUp() {
-        server = CastServer(ApplicationProvider.getApplicationContext()) { url, pos -> played += url to pos }
+        server = CastServer(ApplicationProvider.getApplicationContext()) { url, pos, source -> played += url to pos; sources += source }
         server.start(announce = false)
         device = CastDevice("test", "127.0.0.1", server.port)
     }
@@ -61,6 +62,16 @@ class CastTest {
     fun playStartsThePlayerWhenNoneIsOpen() {
         call { CastClient.play(device, "https://gmtv.app/watch/RPfNj5LuiNO", 61_000) }
         assertEquals(listOf("https://gmtv.app/watch/RPfNj5LuiNO" to 61_000L), played)
+        assertEquals(listOf<String?>(null), sources)
+    }
+
+    /** A downloaded episode: the phone's local address is passed on; anything else is dropped. */
+    @Test
+    fun playPassesOnlyLocalPhoneSources() {
+        call { CastClient.play(device, "https://gmtv.app/watch/a", 0, "http://192.168.1.23:40123/g/tok") }
+        call { CastClient.play(device, "https://gmtv.app/watch/b", 0, "http://8.8.8.8:80/g/tok") }
+        call { CastClient.play(device, "https://gmtv.app/watch/c", 0, "file:///etc/passwd") }
+        assertEquals(listOf("http://192.168.1.23:40123/g/tok", null, null), sources)
     }
 
     @Test
@@ -74,7 +85,7 @@ class CastTest {
         assertTrue(played.isEmpty())
         assertEquals("兩京十五日", status.optString("title"))
         assertEquals(1234L, status.optLong("position"))
-        assertEquals(listOf("load:https://gmtv.app/watch/x:5", "seek:-10000", "toggle:0"), fake.calls)
+        assertEquals(listOf("load:https://gmtv.app/watch/x:5:null", "seek:-10000", "toggle:0"), fake.calls)
         assertEquals("gimy-tv", call { CastClient.info(device) }.optString("app"))
     }
 
