@@ -101,7 +101,7 @@ class DownloadsFragment : ListFragment() {
         main.removeCallbacks(ticker)
     }
 
-    private fun refresh() {
+    override fun refresh() {
         val ctx = context ?: return
         if (view == null) return
         val items = Downloads.all(ctx).mapNotNull { d -> Downloads.info(d)?.let { d to it } }

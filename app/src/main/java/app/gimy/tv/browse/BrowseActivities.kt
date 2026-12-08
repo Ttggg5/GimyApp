@@ -247,6 +247,7 @@ class BrowseActivity : BaseBrowseActivity() {
         if (railLayout) setupRail() else {
             // Unfolded / tablet: navigation rail on the left; folded: bottom bar.
             app.gimy.tv.ui.Adaptive.onWidth(findViewById(R.id.root)) { w -> setTabletNav(w >= app.gimy.tv.ui.Adaptive.WIDE_DP) }
+            findViewById<View>(R.id.refreshButton).setOnClickListener { refreshCurrent() }
             findViewById<View>(R.id.searchButton).setOnClickListener { startActivity(Intent(this, SearchActivity::class.java)) }
             findViewById<View>(R.id.webSwitch).setOnClickListener { switchToWeb() }
             findViewById<View>(R.id.moreButton).setOnClickListener { showOptions() }
@@ -306,6 +307,11 @@ class BrowseActivity : BaseBrowseActivity() {
     }
 
     private fun currentFragment() = supportFragmentManager.findFragmentByTag("dest$current")
+
+    /** "重新整理": the section on screen loads again from the site. */
+    private fun refreshCurrent() {
+        (currentFragment() as? ListFragment)?.refresh()
+    }
 
     /** Phone layout: the navigation items in a rail on the left ([wide]) or in the bottom bar. */
     private fun setTabletNav(wide: Boolean) {
@@ -447,6 +453,7 @@ class BrowseActivity : BaseBrowseActivity() {
                 )
             }
         }
+        if (isTv) o += OptionSheet.Option("重新整理", R.drawable.ic_refresh, detail = dests.getOrNull(current)?.label) { refreshCurrent() }
         o += OptionSheet.Option("檢查更新", R.drawable.ic_update, detail = "v${updater.currentVersion}") { updater.checkNow() }
         o += OptionSheet.Option("操作說明", R.drawable.ic_help) { showHelp() }
         o += OptionSheet.Option("離開", R.drawable.ic_exit) { finish() }
@@ -531,6 +538,9 @@ class ListingActivity : BaseBrowseActivity() {
             visibility = if (isTv) View.GONE else View.VISIBLE
             setOnClickListener { finish() }
         }
+        findViewById<View>(R.id.refresh).setOnClickListener {
+            (supportFragmentManager.findFragmentByTag("grid") as? ListFragment)?.refresh()
+        }
         if (savedInstanceState == null) {
             supportFragmentManager.beginTransaction()
                 .add(R.id.content, GridFragment.of(intent.getStringExtra("url")!!), "grid")
@@ -547,6 +557,9 @@ class SearchActivity : BaseBrowseActivity() {
         applyInsets(findViewById(R.id.root))
         findViewById<TextView>(R.id.title).text = "搜尋"
         findViewById<View>(R.id.back).setOnClickListener { finish() }
+        findViewById<View>(R.id.refresh).setOnClickListener {
+            (supportFragmentManager.findFragmentByTag("search") as? ListFragment)?.refresh()
+        }
         if (savedInstanceState == null) {
             val f = SearchFragment.of(intent.getStringExtra("q"))
             supportFragmentManager.beginTransaction().add(R.id.content, f, "search").commitNow()

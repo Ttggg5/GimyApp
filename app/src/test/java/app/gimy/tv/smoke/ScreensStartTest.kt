@@ -112,6 +112,35 @@ class ScreensStartTest {
         c.pause().stop().destroy()
     }
 
+    /** The refresh button on every phone tab, the listing and the search screen (network fails here). */
+    @Test fun refreshButtons() {
+        prefs.edit().putBoolean(BrowseActivity.PREF_NATIVE, true).commit()
+        val c = Robolectric.buildActivity(BrowseActivity::class.java).setup()
+        val looper = shadowOf(Looper.getMainLooper())
+        looper.idle()
+        val a = c.get()
+        val nav = a.findViewById<android.view.ViewGroup>(app.gimy.tv.R.id.nav)
+        for (i in 0 until nav.childCount) {
+            nav.getChildAt(i).performClick()
+            looper.idle()
+            a.findViewById<View>(app.gimy.tv.R.id.refreshButton).performClick()
+            looper.idle()
+            assertFalse(a.isFinishing)
+        }
+        c.pause().stop().destroy()
+        for (intent in listOf(
+            ListingActivity.intent(ctx, "陸劇", "https://gmtv.app/show/13-----------.html"),
+            Intent(ctx, SearchActivity::class.java).putExtra("q", "兩京十五日"),
+        )) {
+            val l = Robolectric.buildActivity(if (intent.component?.className?.endsWith("SearchActivity") == true) SearchActivity::class.java else ListingActivity::class.java, intent).setup()
+            looper.idle()
+            l.get().findViewById<View>(app.gimy.tv.R.id.refresh).performClick()
+            looper.idle()
+            assertFalse(l.get().isFinishing)
+            l.pause().stop().destroy()
+        }
+    }
+
     @Test fun remoteControl() = start<app.gimy.tv.cast.RemoteControlActivity>(
         app.gimy.tv.cast.RemoteControlActivity.intent(ctx, app.gimy.tv.cast.CastDevice("客廳電視", "127.0.0.1", 1))
     )

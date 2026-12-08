@@ -146,6 +146,9 @@ abstract class ListFragment : Fragment(R.layout.fragment_list) {
             Card(it.title, it.episodeUrl, it.poster, "看到 ${it.episodeName}".takeIf { _ -> it.episodeName.isNotBlank() } ?: "", "")
         }
 
+    /** "重新整理": loads the screen again from the site (not from the short-lived cache). */
+    open fun refresh() {}
+
     /** First focusable view in the list (for the remote). */
     open fun focusContent(): Boolean {
         if (view == null) return false
@@ -213,16 +216,24 @@ class HomeFragment : ListFragment() {
 
     private fun historyKey() = PlaybackStore(requireContext()).history().take(20).joinToString { "${it.vodId}:${it.episodeUrl}" }
 
-    private fun load() {
+    override fun refresh() {
+        if (view == null) return
+        sections = null
+        rows?.submit(emptyList())
+        grid?.submit(emptyList(), emptyList())
+        load(fresh = true)
+    }
+
+    private fun load(fresh: Boolean = false) {
         showLoading()
-        background(true, { client.load(BrowseParser.SITE + "/") }) { r ->
+        background(true, { client.load(BrowseParser.SITE + "/", useCache = !fresh) }) { r ->
             r.fold(
                 onSuccess = { page ->
                     sections = page.sections.filter { it.items.isNotEmpty() }
                     render()
-                    if (sections!!.isEmpty()) showMessage("沒有內容", ::load)
+                    if (sections!!.isEmpty()) showMessage("沒有內容") { load() }
                 },
-                onFailure = { showMessage("無法載入：${errorText(it)}", ::load) },
+                onFailure = { showMessage("無法載入：${errorText(it)}") { load() } },
             )
         }
     }
@@ -318,15 +329,22 @@ class RankingFragment : ListFragment() {
         if (sections == null) load() else render()
     }
 
-    private fun load() {
+    override fun refresh() {
+        if (view == null) return
+        sections = null
+        adapter.submit(emptyList())
+        load(fresh = true)
+    }
+
+    private fun load(fresh: Boolean = false) {
         showLoading()
-        background(true, { client.load(BrowseParser.SITE + "/label/top.html") }) { r ->
+        background(true, { client.load(BrowseParser.SITE + "/label/top.html", useCache = !fresh) }) { r ->
             r.fold(
                 onSuccess = { page ->
                     sections = page.sections.filter { it.items.isNotEmpty() }
                     render()
                 },
-                onFailure = { showMessage("無法載入：${errorText(it)}", ::load) },
+                onFailure = { showMessage("無法載入：${errorText(it)}") { load() } },
             )
         }
     }
@@ -366,6 +384,7 @@ open class GridFragment : ListFragment() {
     private var filters: List<FilterRow> = emptyList()
     private val seen = HashSet<String>()
     private var category = -1
+    private var freshFirst = false // the next first page skips the cache (refresh)
 
     open val showFilters = true
     open val style: CardStyle get() = CardStyle.GRID
@@ -414,8 +433,14 @@ open class GridFragment : ListFragment() {
         if (last >= adapter.itemCount - layout.spanCount * 2 - 2) loadMore()
     }
 
-    /** Starts over at [url] (first page). */
-    fun load(url: String) {
+    override fun refresh() {
+        if (view == null) return
+        currentUrl?.let { load(it, fresh = true) }
+    }
+
+    /** Starts over at [url] (first page); [fresh]: not from the cache. */
+    fun load(url: String, fresh: Boolean = false) {
+        freshFirst = fresh
         currentUrl = url
         nextUrl = null
         loadingMore = false
@@ -432,7 +457,8 @@ open class GridFragment : ListFragment() {
     }
 
     protected open fun fetch(url: String, first: Boolean) {
-        background(first, { client.load(url) }) { r ->
+        val useCache = !(first && freshFirst)
+        background(first, { client.load(url, useCache) }) { r ->
             r.fold(onSuccess = { onPage(it, first) }, onFailure = { onError(it, url, first) })
         }
     }
@@ -656,7 +682,8 @@ class HistoryFragment : ListFragment() {
         refresh()
     }
 
-    private fun refresh() {
+    override fun refresh() {
+        if (view == null) return
         val items = historyCards()
         adapter.submit(items)
         if (items.isEmpty()) showMessage("還沒有觀看紀錄\n看過的影片會出現在這裡") else hideState()
