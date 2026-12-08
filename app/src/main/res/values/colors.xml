@@ -1,18 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Phone, light theme. Same names in values-night (phone dark) and values-television (TV). -->
 <resources>
+    <!-- Brand colour (all themes). -->
+    <color name="brand">#D8302B</color>
     <color name="bg">#FFFFFF</color>
     <color name="surface">#F2F2F2</color>
     <color name="surface_variant">#E5E5E5</color>
     <color name="text_primary">#0F0F0F</color>
     <color name="text_secondary">#606060</color>
     <color name="divider">#E5E5E5</color>
-    <color name="accent">#E53935</color>
+    <color name="accent">#D8302B</color>
     <color name="on_accent">#FFFFFF</color>
     <color name="pressed">#1A000000</color>
 
     <!-- Selected chip / tab: inverted, like the site. -->
-    <color name="selected_bg">#0F0F0F</color>
+    <color name="selected_bg">#D8302B</color>
     <color name="selected_text">#FFFFFF</color>
 
     <!-- Remote focus (mostly TV). -->
@@ -21,9 +23,9 @@
     <color name="focus_ring">#0F0F0F</color>
 
     <!-- Main button (play). -->
-    <color name="btn_bg">#0F0F0F</color>
+    <color name="btn_bg">#D8302B</color>
     <color name="btn_text">#FFFFFF</color>
-    <color name="btn_pressed">#3F3F3F</color>
+    <color name="btn_pressed">#B5241F</color>
 
     <color name="badge_bg">#CC000000</color>
     <color name="badge_text">#FFFFFF</color>

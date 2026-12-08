@@ -31,7 +31,7 @@ class CursorView @JvmOverloads constructor(
         strokeJoin = Paint.Join.ROUND
     }
     private val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = 0x66FFC107
+        color = 0x66D8302B
         style = Paint.Style.FILL
     }
     private val arrow = Path().apply {

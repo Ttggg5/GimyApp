@@ -5,5 +5,5 @@
         android:pathData="M30,36h48a4,4 0,0 1,4 4v28a4,4 0,0 1,-4 4h-48a4,4 0,0 1,-4 -4v-28a4,4 0,0 1,4 -4z" />
     <path android:fillColor="#FFFFFF" android:pathData="M44,78h20v3h-20z" />
     <!-- play triangle -->
-    <path android:fillColor="#FFC107" android:pathData="M48,44L64,54L48,64Z" />
+    <path android:fillColor="#D8302B" android:pathData="M48,44L64,54L48,64Z" />
 </vector>

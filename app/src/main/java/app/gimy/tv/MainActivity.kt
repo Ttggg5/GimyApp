@@ -227,7 +227,7 @@ class MainActivity : AppCompatActivity() {
             WindowInsetsCompat.CONSUMED
         }
 
-        swipe.setColorSchemeColors(0xFFFFC107.toInt())
+        swipe.setColorSchemeColors(getColor(R.color.brand))
         swipe.setOnRefreshListener { webView.reload() }
         swipe.isEnabled = !isTv
 
