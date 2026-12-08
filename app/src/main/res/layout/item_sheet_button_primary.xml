@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TextView xmlns:android="http://schemas.android.com/apk/res/android"
+    style="@style/PrimaryButton"
+    android:layout_marginStart="10dp"
+    android:drawablePadding="6dp"
+    android:drawableTint="@color/btn_text_state" />

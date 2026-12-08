@@ -7,6 +7,10 @@ import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowManager
+import android.view.inputmethod.EditorInfo
+import android.widget.EditText
+import android.text.InputType
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -39,13 +43,7 @@ object OptionSheet {
         forceDark: Boolean = false,
     ): Dialog {
         val tv = GimyApplication.isTv(context)
-        val ctx = ContextThemeWrapper(context, R.style.SheetDialog)
-        if (forceDark) {
-            ctx.applyOverrideConfiguration(Configuration().apply {
-                uiMode = (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or
-                    Configuration.UI_MODE_NIGHT_YES
-            })
-        }
+        val ctx = themed(context, forceDark)
         val dialog = Dialog(ctx, R.style.SheetDialog)
         var focusTarget: View? = null
         val root = buildView(ctx, tv, title, message, options, onPick = { dialog.dismiss() }) { focusTarget = it }
@@ -125,6 +123,94 @@ object OptionSheet {
         }
         (selected ?: first)?.let(onFocusTarget)
         return root
+    }
+
+    /** A button of an input sheet; it gets the text typed so far. */
+    data class InputAction(
+        val label: String,
+        val icon: Int? = null,
+        val primary: Boolean = false,
+        val action: (String) -> Unit,
+    )
+
+    /**
+     * A text field with action buttons (search, filling in a form field).
+     * The keyboard's action key runs the primary action.
+     */
+    fun input(
+        context: Context,
+        title: String,
+        hint: String,
+        initial: String = "",
+        password: Boolean = false,
+        imeAction: Int = EditorInfo.IME_ACTION_DONE,
+        actions: List<InputAction>,
+        forceDark: Boolean = false,
+    ): Dialog {
+        val tv = GimyApplication.isTv(context)
+        val ctx = themed(context, forceDark)
+        val dialog = Dialog(ctx, R.style.SheetDialog)
+        val root = LayoutInflater.from(ctx).inflate(R.layout.sheet_input, null) as LinearLayout
+        root.background = ctx.getDrawable(if (tv) R.drawable.sheet_bg_side else R.drawable.sheet_bg_bottom)
+        root.findViewById<View>(R.id.sheetHandle).visibility = if (tv) View.GONE else View.VISIBLE
+        root.findViewById<TextView>(R.id.sheetTitle).text = title
+        val field = root.findViewById<EditText>(R.id.sheetInput)
+        field.hint = hint
+        field.setText(initial)
+        field.setSelection(field.text.length)
+        field.inputType = if (password) InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+        else InputType.TYPE_CLASS_TEXT
+        field.imeOptions = imeAction
+        val row = root.findViewById<LinearLayout>(R.id.sheetActions)
+        for (a in actions) {
+            val b = LayoutInflater.from(ctx).inflate(
+                if (a.primary) R.layout.item_sheet_button_primary else R.layout.item_sheet_button, row, false
+            ) as TextView
+            b.text = a.label
+            a.icon?.let { b.setCompoundDrawablesRelativeWithIntrinsicBounds(it, 0, 0, 0) }
+            b.setOnClickListener {
+                dialog.dismiss()
+                a.action(field.text.toString())
+            }
+            row.addView(b)
+        }
+        val primary = actions.firstOrNull { it.primary } ?: actions.firstOrNull()
+        field.setOnEditorActionListener { _, _, _ ->
+            dialog.dismiss()
+            primary?.action?.invoke(field.text.toString())
+            true
+        }
+        dialog.setContentView(root)
+        dialog.setCanceledOnTouchOutside(true)
+        dialog.window?.apply {
+            if (tv) {
+                setLayout((420 * context.resources.displayMetrics.density).toInt(), ViewGroup.LayoutParams.MATCH_PARENT)
+                setGravity(Gravity.END)
+                setWindowAnimations(R.style.SheetAnimSide)
+                root.gravity = Gravity.CENTER_VERTICAL
+            } else {
+                setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                setGravity(Gravity.BOTTOM)
+                setWindowAnimations(R.style.SheetAnimBottom)
+            }
+            setSoftInputMode(
+                WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE
+            )
+        }
+        dialog.show()
+        field.requestFocus()
+        return dialog
+    }
+
+    private fun themed(context: Context, forceDark: Boolean): Context {
+        val ctx = ContextThemeWrapper(context, R.style.SheetDialog)
+        if (forceDark) {
+            ctx.applyOverrideConfiguration(Configuration().apply {
+                uiMode = (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or
+                    Configuration.UI_MODE_NIGHT_YES
+            })
+        }
+        return ctx
     }
 
     /** A message with an "OK" button (help texts, notices). */

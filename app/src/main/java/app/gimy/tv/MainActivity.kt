@@ -1,7 +1,6 @@
 package app.gimy.tv
 
 import android.annotation.SuppressLint
-import android.app.AlertDialog
 import android.app.UiModeManager
 import android.content.ActivityNotFoundException
 import android.content.Intent
@@ -1102,36 +1101,14 @@ class MainActivity : AppCompatActivity() {
         Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).resolveActivity(packageManager) != null
 
     private fun showSearch() {
-        val input = EditText(this).apply {
-            hint = "片名、演員…"
-            isSingleLine = true
-            imeOptions = EditorInfo.IME_ACTION_SEARCH
-            inputType = InputType.TYPE_CLASS_TEXT
-        }
-        val box = FrameLayout(this).apply {
-            val p = (20 * resources.displayMetrics.density).toInt()
-            setPadding(p, p / 2, p, 0)
-            addView(input)
-        }
-        val builder = AlertDialog.Builder(this)
-            .setTitle("搜尋影片")
-            .setView(box)
-            .setPositiveButton("搜尋") { _, _ -> doSearch(input.text.toString()) }
-            .setNegativeButton("取消", null)
-        if (voiceAvailable()) builder.setNeutralButton("🎤 語音搜尋") { _, _ -> startVoice() }
-        val dialog = builder.create()
-        input.setOnEditorActionListener { _, actionId, event ->
-            if (actionId == EditorInfo.IME_ACTION_SEARCH || actionId == EditorInfo.IME_ACTION_DONE ||
-                event?.keyCode == KeyEvent.KEYCODE_ENTER
-            ) {
-                dialog.dismiss()
-                doSearch(input.text.toString())
-                true
-            } else false
-        }
-        dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE)
-        dialog.show()
-        input.requestFocus()
+        val actions = ArrayList<OptionSheet.InputAction>()
+        if (voiceAvailable()) actions += OptionSheet.InputAction("語音", R.drawable.ic_mic) { startVoice() }
+        actions += OptionSheet.InputAction("取消") {}
+        actions += OptionSheet.InputAction("搜尋", R.drawable.ic_search, primary = true) { doSearch(it) }
+        OptionSheet.input(
+            this, "搜尋影片", "片名、演員…",
+            imeAction = EditorInfo.IME_ACTION_SEARCH, actions = actions, forceDark = true,
+        )
     }
 
     private fun startVoice() {
@@ -1160,38 +1137,23 @@ class MainActivity : AppCompatActivity() {
 
     /** A native text box for a text field on the page (easier with a remote). */
     private fun showTextInput(value: String, placeholder: String, password: Boolean) {
-        val input = EditText(this).apply {
-            setText(value)
-            hint = placeholder
-            isSingleLine = true
-            inputType = if (password) InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
-            else InputType.TYPE_CLASS_TEXT
-            imeOptions = EditorInfo.IME_ACTION_GO
-            setSelection(text.length)
+        fun submit(text: String, go: Boolean) {
+            evalNav("__gimyNav.setInput(${JSONObject.quote(text)},$go)")
         }
-        val box = FrameLayout(this).apply {
-            val p = (20 * resources.displayMetrics.density).toInt()
-            setPadding(p, p / 2, p, 0)
-            addView(input)
-        }
-        fun submit(go: Boolean) {
-            evalNav("__gimyNav.setInput(${JSONObject.quote(input.text.toString())},$go)")
-        }
-        val dialog = AlertDialog.Builder(this)
-            .setTitle(if (placeholder.isNotBlank()) placeholder else "輸入文字")
-            .setView(box)
-            .setPositiveButton("送出") { _, _ -> submit(true) }
-            .setNeutralButton("只填入") { _, _ -> submit(false) }
-            .setNegativeButton("取消", null)
-            .create()
-        input.setOnEditorActionListener { _, _, _ ->
-            dialog.dismiss()
-            submit(true)
-            true
-        }
-        dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE)
-        dialog.show()
-        input.requestFocus()
+        OptionSheet.input(
+            this,
+            title = placeholder.ifBlank { "輸入文字" },
+            hint = placeholder,
+            initial = value,
+            password = password,
+            imeAction = EditorInfo.IME_ACTION_GO,
+            actions = listOf(
+                OptionSheet.InputAction("取消") {},
+                OptionSheet.InputAction("只填入") { submit(it, false) },
+                OptionSheet.InputAction("送出", R.drawable.ic_check, primary = true) { submit(it, true) },
+            ),
+            forceDark = true,
+        )
     }
 
     private fun showHelp() {
