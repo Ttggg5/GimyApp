@@ -191,8 +191,9 @@ class RowsAdapter(
  * section is shown as one horizontal row instead.
  */
 class SectionGridAdapter(
-    private val columns: Int,
-    private val perSection: Int,
+    columns: Int,
+    /** Rows of posters per section ("更多 ›" shows the rest). */
+    private val rowsPerSection: Int,
     private val loadImages: Boolean = true,
     private val onClick: (Card) -> Unit,
     private val onMore: (Section) -> Unit,
@@ -205,16 +206,28 @@ class SectionGridAdapter(
     }
 
     private var items: List<Item> = emptyList()
+    private var lastRows: List<Section> = emptyList()
+    private var lastSections: List<Section> = emptyList()
+
+    /** Posters per row; changing it (fold / unfold) re-lays the sections out. */
+    var columns: Int = columns
+        set(value) {
+            if (field == value) return
+            field = value
+            submit(lastRows, lastSections)
+        }
 
     class Holder(v: View) : RecyclerView.ViewHolder(v)
 
     /** [rowSections] are shown as horizontal rows (e.g. continue watching). */
     fun submit(rowSections: List<Section>, sections: List<Section>) {
+        lastRows = rowSections
+        lastSections = sections
         val out = ArrayList<Item>()
         rowSections.filter { it.items.isNotEmpty() }.forEach { out += Item.Row(it) }
         sections.filter { it.items.isNotEmpty() }.forEach { s ->
             out += Item.Header(s)
-            s.items.take(perSection).forEach { out += Item.Poster(it) }
+            s.items.take(columns * rowsPerSection).forEach { out += Item.Poster(it) }
         }
         items = out
         notifyDataSetChanged()

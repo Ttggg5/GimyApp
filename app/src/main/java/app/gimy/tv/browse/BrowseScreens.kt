@@ -186,11 +186,21 @@ class HomeFragment : ListFragment() {
             list.layoutManager = LinearLayoutManager(requireContext())
             list.adapter = rows
         } else {
-            val columns = 3
-            grid = SectionGridAdapter(columns, perSection = 6, onClick = { host.openCard(it) }, onMore = more)
-            list.layoutManager = GridLayoutManager(requireContext(), columns).apply { spanSizeLookup = grid!!.spanLookup }
-            list.adapter = grid
-            list.addItemDecoration(edgeDecoration(columns))
+            val g = SectionGridAdapter(3, rowsPerSection = 2, onClick = { host.openCard(it) }, onMore = more)
+            grid = g
+            val layout = GridLayoutManager(requireContext(), g.columns).apply { spanSizeLookup = g.spanLookup }
+            list.layoutManager = layout
+            list.adapter = g
+            list.addItemDecoration(edgeDecoration { g.columns })
+            // Foldables / split screen: more posters per row when there is room.
+            app.gimy.tv.ui.Adaptive.onWidth(list) { w ->
+                val n = app.gimy.tv.ui.Adaptive.posterColumns(w)
+                if (n != g.columns) {
+                    layout.spanCount = n
+                    g.columns = n
+                    list.invalidateItemDecorations()
+                }
+            }
         }
         if (sections == null) load() else render()
     }
@@ -249,11 +259,12 @@ class HomeFragment : ListFragment() {
      * Side margins for the grid posters (posters have their own inner padding),
      * split so that every column keeps the same width.
      */
-    private fun edgeDecoration(columns: Int) = object : RecyclerView.ItemDecoration() {
+    private fun edgeDecoration(columnsNow: () -> Int) = object : RecyclerView.ItemDecoration() {
         val edge = resources.getDimensionPixelSize(R.dimen.row_padding)
         override fun getItemOffsets(out: Rect, v: View, parent: RecyclerView, s: RecyclerView.State) {
             val lp = v.layoutParams as? GridLayoutManager.LayoutParams ?: return
             if (lp.spanSize != 1) return
+            val columns = columnsNow()
             val i = lp.spanIndex
             out.left = edge - i * 2 * edge / columns
             out.right = (i + 1) * 2 * edge / columns - edge
@@ -302,7 +313,7 @@ class RankingFragment : ListFragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         adapter = CardAdapter(CardStyle.LIST, onClick = { host.openCard(it) })
-        list.layoutManager = LinearLayoutManager(requireContext())
+        app.gimy.tv.ui.Adaptive.adaptiveList(list)
         list.adapter = adapter
         if (sections == null) load() else render()
     }
@@ -369,6 +380,11 @@ open class GridFragment : ListFragment() {
             applyGridPadding()
             list.addOnLayoutChangeListener { v, l, _, r, _, ol, _, or, _ ->
                 if (r - l != or - ol) v.post { layout.spanCount = gridSpans(v.width) }
+            }
+        } else {
+            app.gimy.tv.ui.Adaptive.onWidth(list) { w ->
+                val n = app.gimy.tv.ui.Adaptive.listColumns(w)
+                if (layout.spanCount != n) layout.spanCount = n
             }
         }
         list.addOnScrollListener(object : RecyclerView.OnScrollListener() {
@@ -630,7 +646,7 @@ class HistoryFragment : ListFragment() {
                 if (r - l != or - ol) v.post { layout.spanCount = gridSpans(v.width) }
             }
         } else {
-            list.layoutManager = LinearLayoutManager(requireContext())
+            app.gimy.tv.ui.Adaptive.adaptiveList(list)
         }
         list.adapter = adapter
     }

@@ -243,6 +243,20 @@ class BrowseActivity : BaseBrowseActivity() {
         }
 
         if (railLayout) setupRail() else {
+            app.gimy.tv.ui.Adaptive.onWidth(nav) { w ->
+                val wide = w >= app.gimy.tv.ui.Adaptive.WIDE_DP
+                nav.gravity = android.view.Gravity.CENTER_HORIZONTAL
+                val itemW = (104 * resources.displayMetrics.density).toInt()
+                for (i in 0 until nav.childCount) {
+                    val lp = nav.getChildAt(i).layoutParams as LinearLayout.LayoutParams
+                    val (width, weight) = if (wide) itemW to 0f else 0 to 1f
+                    if (lp.width != width || lp.weight != weight) {
+                        lp.width = width
+                        lp.weight = weight
+                        nav.getChildAt(i).layoutParams = lp
+                    }
+                }
+            }
             findViewById<View>(R.id.searchButton).setOnClickListener { startActivity(Intent(this, SearchActivity::class.java)) }
             findViewById<View>(R.id.webSwitch).setOnClickListener { switchToWeb() }
             findViewById<View>(R.id.moreButton).setOnClickListener { showOptions() }

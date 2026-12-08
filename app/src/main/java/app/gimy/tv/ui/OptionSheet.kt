@@ -60,8 +60,9 @@ object OptionSheet {
                 val pad = (24 * context.resources.displayMetrics.density).toInt()
                 root.setPadding(pad / 2, pad, pad / 2, pad)
             } else {
-                setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-                setGravity(Gravity.BOTTOM)
+                // Unfolded / tablets: a sheet of readable width at the bottom centre.
+                setLayout(Adaptive.sheetWidth(root), ViewGroup.LayoutParams.WRAP_CONTENT)
+                setGravity(Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL)
                 setWindowAnimations(R.style.SheetAnimBottom)
             }
         }
@@ -189,8 +190,8 @@ object OptionSheet {
                 setWindowAnimations(R.style.SheetAnimSide)
                 root.gravity = Gravity.CENTER_VERTICAL
             } else {
-                setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-                setGravity(Gravity.BOTTOM)
+                setLayout(Adaptive.sheetWidth(root), ViewGroup.LayoutParams.WRAP_CONTENT)
+                setGravity(Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL)
                 setWindowAnimations(R.style.SheetAnimBottom)
             }
             setSoftInputMode(

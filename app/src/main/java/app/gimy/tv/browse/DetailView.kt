@@ -29,28 +29,60 @@ class DetailView(root: View, loadImages: Boolean = true, onEpisode: (Episode) ->
     val play: Button = root.findViewById(R.id.play)
     private val adapter = EpisodeAdapter(onEpisode)
 
+    private val root = root
+    private val actions: LinearLayout = root.findViewById(R.id.actions)
+    private val textColumn = actions.parent as ViewGroup
+    private val content: LinearLayout = root.findViewById(R.id.content)
+    private val tv = app.gimy.tv.GimyApplication.isTv(root.context)
+    private var narrow: Boolean? = null
+
     init {
-        // Phones: the text column is too narrow for the buttons; put them on
-        // their own full-width row under the poster.
-        if (root.resources.configuration.screenWidthDp < 600) {
-            val actions: LinearLayout = root.findViewById(R.id.actions)
-            val content: LinearLayout = root.findViewById(R.id.content)
-            (actions.parent as ViewGroup).removeView(actions)
-            val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-            lp.topMargin = (16 * root.resources.displayMetrics.density).toInt()
-            content.addView(actions, content.indexOfChild(root.findViewById(R.id.header)) + 1, lp)
-            play.layoutParams = (play.layoutParams as LinearLayout.LayoutParams).apply {
-                width = 0
-                weight = 1f
-            }
-            root.findViewById<View>(R.id.web).visibility = View.GONE
-            root.findViewById<View>(R.id.webIcon).visibility = View.VISIBLE
-        }
+        applyWidth(root.resources.configuration.screenWidthDp.toFloat())
+        // Foldables, split screen, rotation: the screen is not recreated, follow the width.
+        if (!tv) app.gimy.tv.ui.Adaptive.onWidth(root) { applyWidth(it) }
         episodes.adapter = adapter
         episodes.itemAnimator = null
         episodes.layoutManager = GridLayoutManager(root.context, 4)
         episodes.addOnLayoutChangeListener { v, l, _, r, _, ol, _, or, _ ->
             if (r - l != or - ol) v.post { updateSpanCount(v.width) }
+        }
+    }
+
+    /**
+     * Narrow (phone): the text column is too narrow for the buttons, so they get
+     * their own full-width row under the poster, with "網頁版" as an icon.
+     * Wide (unfolded, tablet, TV): buttons under the text, bigger poster on phones.
+     */
+    fun applyWidth(widthDp: Float) {
+        val isNarrow = widthDp < app.gimy.tv.ui.Adaptive.WIDE_DP
+        if (narrow == isNarrow) return
+        narrow = isNarrow
+        val d = root.resources.displayMetrics.density
+        (actions.parent as? ViewGroup)?.removeView(actions)
+        if (isNarrow) {
+            val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            lp.topMargin = (16 * d).toInt()
+            content.addView(actions, content.indexOfChild(root.findViewById(R.id.header)) + 1, lp)
+        } else {
+            val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            lp.topMargin = (16 * d).toInt()
+            textColumn.addView(actions, lp)
+        }
+        play.layoutParams = (play.layoutParams as LinearLayout.LayoutParams).apply {
+            width = if (isNarrow) 0 else ViewGroup.LayoutParams.WRAP_CONTENT
+            weight = if (isNarrow) 1f else 0f
+        }
+        root.findViewById<View>(R.id.web).visibility = if (isNarrow) View.GONE else View.VISIBLE
+        root.findViewById<View>(R.id.webIcon).visibility = if (isNarrow) View.VISIBLE else View.GONE
+        if (!tv) {
+            // Phone sizes come from the default resources; make use of an unfolded screen.
+            val res = root.resources
+            val posterW = if (isNarrow) res.getDimensionPixelSize(R.dimen.detail_poster_w) else (176 * d).toInt()
+            val posterH = if (isNarrow) res.getDimensionPixelSize(R.dimen.detail_poster_h) else (264 * d).toInt()
+            poster.layoutParams = poster.layoutParams.apply { width = posterW; height = posterH }
+            val pad = if (isNarrow) res.getDimensionPixelSize(R.dimen.detail_padding) else (32 * d).toInt()
+            content.setPadding(pad, pad, pad, pad)
+            title.textSize = if (isNarrow) 22f else 28f
         }
     }
 

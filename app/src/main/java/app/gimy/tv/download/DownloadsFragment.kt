@@ -53,6 +53,9 @@ class DownloadsFragment : ListFragment() {
         super.onViewCreated(view, savedInstanceState)
         list.layoutManager = LinearLayoutManager(requireContext())
         list.adapter = adapter
+        // Grouped by show: one column, centred on wide windows.
+        app.gimy.tv.ui.Adaptive.limitWidth(list, 720f)
+        app.gimy.tv.ui.Adaptive.limitWidth(header, 720f)
 
         header.visibility = View.VISIBLE
         storage = TextView(requireContext()).apply {
