@@ -9,7 +9,9 @@ import app.gimy.tv.browse.BrowseActivity
 import app.gimy.tv.browse.DetailActivity
 import app.gimy.tv.browse.ListingActivity
 import app.gimy.tv.browse.SearchActivity
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
@@ -53,4 +55,35 @@ class ScreensStartTest {
     @Test fun listing() = start<ListingActivity>(ListingActivity.intent(ctx, "陸劇", "https://gmtv.app/show/13-----------.html"))
 
     @Test fun search() = start<SearchActivity>()
+
+    private val prefs get() = ctx.getSharedPreferences("gimy", android.content.Context.MODE_PRIVATE)
+
+    @Test fun phoneSwitchToWebVersion() {
+        prefs.edit().putBoolean(BrowseActivity.PREF_NATIVE, true).commit()
+        val c = Robolectric.buildActivity(BrowseActivity::class.java).setup()
+        c.get().findViewById<android.view.View>(app.gimy.tv.R.id.webSwitch).performClick()
+        val next = shadowOf(c.get()).nextStartedActivity
+        assertEquals(MainActivity::class.java.name, next.component?.className)
+        assertFalse(prefs.getBoolean(BrowseActivity.PREF_NATIVE, true))
+        assertTrue(c.get().isFinishing)
+    }
+
+    @Test fun webMenuSwitchToNative() {
+        prefs.edit().putBoolean(BrowseActivity.PREF_NATIVE, false).commit()
+        val c = Robolectric.buildActivity(MainActivity::class.java).setup()
+        val menu = c.get().findViewById<android.widget.LinearLayout>(app.gimy.tv.R.id.menuList)
+        val switch = (0 until menu.childCount).map { menu.getChildAt(it) }
+            .first { (it as? android.widget.TextView)?.text == "切換到原生介面" }
+        switch.performClick()
+        val next = shadowOf(c.get()).nextStartedActivity
+        assertEquals(BrowseActivity::class.java.name, next.component?.className)
+        assertTrue(prefs.getBoolean(BrowseActivity.PREF_NATIVE, false))
+    }
+
+    @Test fun phoneMenuHasNoInterfaceSwitch() {
+        // The ⋮ sheet no longer mixes the interface switch with other options.
+        val src = java.io.File("src/main/java/app/gimy/tv/browse/BrowseActivities.kt").readText()
+        val menu = src.substringAfter("private fun showOptions()").substringBefore("private fun switchToWeb()")
+        assertFalse(menu.contains("網頁版"))
+    }
 }

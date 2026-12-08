@@ -21,6 +21,7 @@ import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewGroup
 import android.widget.ImageView
 import android.webkit.CookieManager
 import android.webkit.WebResourceRequest
@@ -139,6 +140,7 @@ class BrowseActivity : BaseBrowseActivity() {
         private const val PREFS = "gimy"
         const val PREF_NATIVE = "native_player"
         private const val PREF_HELP = "browse_help_shown"
+        private const val WEB_LABEL = "網頁版"
 
         fun nativeEnabled(context: Context) =
             context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(PREF_NATIVE, true)
@@ -182,6 +184,7 @@ class BrowseActivity : BaseBrowseActivity() {
             Dest("排行", R.drawable.ic_rank, { RowsFragment.of(BrowseParser.SITE + "/label/top.html") }),
             Dest("紀錄", R.drawable.ic_history, { HistoryFragment() }),
             Dest("更多", R.drawable.ic_more_horiz, null) { showOptions() },
+            Dest(WEB_LABEL, R.drawable.ic_web, null) { switchToWeb() },
         )
     }
 
@@ -210,6 +213,10 @@ class BrowseActivity : BaseBrowseActivity() {
             v.findViewById<ImageView>(R.id.navIcon).setImageResource(d.icon)
             v.findViewById<TextView>(R.id.navLabel).text = d.label
             v.contentDescription = d.label
+            if (d.label == WEB_LABEL) {
+                // Set apart from the sections above.
+                (v.layoutParams as ViewGroup.MarginLayoutParams).topMargin = (20 * resources.displayMetrics.density).toInt()
+            }
             v.setOnClickListener {
                 if (d.action != null) d.action.invoke() else {
                     select(i)
@@ -221,6 +228,7 @@ class BrowseActivity : BaseBrowseActivity() {
 
         if (railLayout) setupRail() else {
             findViewById<View>(R.id.searchButton).setOnClickListener { startActivity(Intent(this, SearchActivity::class.java)) }
+            findViewById<View>(R.id.webSwitch).setOnClickListener { switchToWeb() }
             findViewById<View>(R.id.moreButton).setOnClickListener { showOptions() }
         }
 
@@ -361,17 +369,19 @@ class BrowseActivity : BaseBrowseActivity() {
 
     private fun showOptions() {
         val o = ArrayList<OptionSheet.Option>()
-        o += OptionSheet.Option("網頁版", R.drawable.ic_web) { startActivity(Intent(this, MainActivity::class.java)) }
         if (!isTv) o += OptionSheet.Option("外觀", R.drawable.ic_palette, detail = themeName()) { chooseTheme() }
         o += OptionSheet.Option("檢查更新", R.drawable.ic_update, detail = "v${updater.currentVersion}") { updater.checkNow() }
         o += OptionSheet.Option("操作說明", R.drawable.ic_help) { showHelp() }
-        o += OptionSheet.Option("改用網頁版介面", R.drawable.ic_swap) {
-            getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(PREF_NATIVE, false).apply()
-            startActivity(Intent(this, MainActivity::class.java))
-            finish()
-        }
         o += OptionSheet.Option("離開", R.drawable.ic_exit) { finish() }
         OptionSheet.show(this, title = null, options = o)
+    }
+
+    /** The app opens in the web version from now on (the web menu switches back). */
+    private fun switchToWeb() {
+        getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(PREF_NATIVE, false).apply()
+        Toast.makeText(this, "已切換到網頁版，可從選單切回原生介面", Toast.LENGTH_SHORT).show()
+        startActivity(Intent(this, MainActivity::class.java))
+        finish()
     }
 
     private val themes = listOf("system" to "跟隨系統", "light" to "淺色", "dark" to "深色")
@@ -395,6 +405,7 @@ class BrowseActivity : BaseBrowseActivity() {
     private fun showHelp() {
         val text = if (isTv) """
             • 左邊是選單：搜尋、首頁、各分類、排行、紀錄、更多
+            • 選單最下方「網頁版」：切換到網頁版介面
             • 方向鍵移動，確認鍵打開影片；返回鍵回到左邊選單
             • 首頁上方會顯示目前選到的影片資訊
             • 分類頁上方的按鈕可以篩選類型、地區、年份、排序
@@ -406,7 +417,8 @@ class BrowseActivity : BaseBrowseActivity() {
             • 長按確認鍵或選單鍵：選項；返回鍵：收起控制列 / 離開
         """.trimIndent() else """
             • 下方：首頁、分類、排行、紀錄
-            • 右上角：搜尋，以及「⋮」選單（網頁版、外觀、檢查更新）
+            • 右上角「網頁版」：切換到網頁版介面（網頁版選單可切回）
+            • 右上角：搜尋，以及「⋮」選單（外觀、檢查更新）
             • 點海報打開影片介紹，按「播放」或任一集直接播放
             • 分類頁上方的按鈕可以篩選
         """.trimIndent()

@@ -138,7 +138,7 @@ class MainActivity : AppCompatActivity() {
     private var lastVideoPaused = true
     private var cursorModeButton: View? = null
     private var playerModeButton: View? = null
-    private var nativePlayerButton: View? = null
+    private var firstMenuRow: View? = null
     private var textZoomRow: View? = null
 
     /** Page shown in the WebView, readable from WebView background threads. */
@@ -497,7 +497,6 @@ class MainActivity : AppCompatActivity() {
 
     private fun nativePlayerEnabled() = prefs.getBoolean(PREF_NATIVE_PLAYER, true)
 
-    private fun nativePlayerLabel() = if (nativePlayerEnabled()) "🎬  原生介面：開" else "🎬  原生介面：關"
 
     /** Coming from the native screens with "play in the web page". */
     private fun markWebPlayback(intent: Intent?) {
@@ -526,19 +525,12 @@ class MainActivity : AppCompatActivity() {
     private fun openNativeFromPage(): Boolean =
         customView == null && !playerMode && useNativeFor(webView.url) && openNativePlayer(webView.url)
 
-    private fun toggleNativePlayer() {
-        val on = !nativePlayerEnabled()
-        prefs.edit().putBoolean(PREF_NATIVE_PLAYER, on).apply()
+    /** Back to the native interface; the app opens there from now on. */
+    private fun switchToNative() {
+        prefs.edit().putBoolean(PREF_NATIVE_PLAYER, true).apply()
         webPlaybackUrls.clear()
-        setMenuDetail(nativePlayerButton, if (on) "開" else "關")
-        if (on) {
-            // Back to the native home screen.
-            startActivity(Intent(this, BrowseActivity::class.java))
-            finish()
-            return
-        }
-        toast("改用網頁版介面與網頁播放器")
-        if (GmtvParser.isWatchUrl(webView.url)) webView.reload()
+        startActivity(Intent(this, BrowseActivity::class.java))
+        finish()
     }
 
     private fun isAllowedHost(host: String?): Boolean {
@@ -1029,8 +1021,21 @@ class MainActivity : AppCompatActivity() {
                 (14 * resources.displayMetrics.density).toInt(), (6 * resources.displayMetrics.density).toInt())
             menuList.addView(d, lp)
         }
+        // Switch to the native interface: its own button, apart from the menu items.
+        val switch = inflater.inflate(R.layout.item_sheet_button_primary, menuList, false) as TextView
+        switch.text = "切換到原生介面"
+        switch.setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_apps, 0, 0, 0)
+        switch.setOnClickListener {
+            closeMenu()
+            switchToNative()
+        }
+        val d = resources.displayMetrics.density
+        menuList.addView(switch, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (44 * d).toInt()).apply {
+            setMargins((10 * d).toInt(), (4 * d).toInt(), (10 * d).toInt(), (6 * d).toInt())
+        })
+        divider()
         // Navigation
-        item(R.drawable.ic_home, "首頁") { webView.loadUrl(HOME_URL) }
+        firstMenuRow = item(R.drawable.ic_home, "首頁") { webView.loadUrl(HOME_URL) }
         item(R.drawable.ic_search, "搜尋") { showSearch() }
         item(R.drawable.ic_back, "上一頁") { if (webView.canGoBack()) webView.goBack() }
         item(R.drawable.ic_arrow_forward, "下一頁") { if (webView.canGoForward()) webView.goForward() }
@@ -1044,7 +1049,6 @@ class MainActivity : AppCompatActivity() {
         cursorModeButton = item(R.drawable.ic_mouse, "游標模式", "關") { setCursorMode(!cursorMode) }
         divider()
         // Settings
-        nativePlayerButton = item(R.drawable.ic_apps, "原生介面", if (nativePlayerEnabled()) "開" else "關") { toggleNativePlayer() }
         textZoomRow = item(R.drawable.ic_text_size, "字體大小", "${webView.settings.textZoom}%") { cycleTextZoom() }
         item(R.drawable.ic_help, "操作說明") { showHelp() }
         item(R.drawable.ic_update, "檢查更新", "v${updater.currentVersion}") { updater.checkNow() }
@@ -1068,7 +1072,7 @@ class MainActivity : AppCompatActivity() {
         menuPanel.bringToFront()
         menuPanel.translationX = -menuPanel.width.toFloat().coerceAtLeast(300f)
         menuPanel.animate().translationX(0f).setDuration(160).start()
-        (0 until menuList.childCount).map { menuList.getChildAt(it) }.firstOrNull { it.isFocusable }?.requestFocus()
+        firstMenuRow?.requestFocus() // not the interface switch: OK right away must not switch by accident
     }
 
     private fun closeMenu() {
@@ -1152,20 +1156,12 @@ class MainActivity : AppCompatActivity() {
     private fun showHelp() {
         val text = if (isTv) {
             """
-            • 方向鍵：在網頁上移動黃色焦點框
-            • 確認鍵：點選。焦點在影片上時按確認＝全螢幕播放
+            • 方向鍵：在網頁上移動焦點框，確認鍵：點選
             • 長按確認鍵 / 選單鍵，或在最左邊再按左鍵：開啟功能選單
+            • 選單最上方「切換到原生介面」：回到原生介面
             • 返回鍵：回上一頁（在首頁連按兩次離開）
 
-            原生播放器（影片頁上的「▶ 播放」）
-            • 左 / 右：快退 / 快進 10 秒（按住加速）
-            • 確認鍵：暫停 / 播放；長按確認鍵：選單
-            • 上：換線路、選集、下一集；下：顯示進度
-            • 返回鍵：離開播放器
-            • 播完自動播下一集，下次會從上次看到的地方繼續
-            • 線路壞掉會自動換下一條；選單可改用網頁播放
-
-            網頁全螢幕播放時（原生播放器關閉時）
+            網頁全螢幕播放時
             • 左 / 右：快退 / 快進 10 秒，確認鍵：暫停 / 播放
             • 上 / 下：顯示播放進度，返回鍵：離開全螢幕
 
@@ -1176,10 +1172,8 @@ class MainActivity : AppCompatActivity() {
         } else {
             """
             • 右下角按鈕：開啟功能選單（搜尋、全螢幕播放、下一集…）
+            • 選單最上方「切換到原生介面」：回到原生介面
             • 頁面頂端往下拉：重新整理
-            • 影片頁按「▶ 播放」：用原生播放器全螢幕播放（自動橫向、記住進度、自動下一集）
-            • 播放器右上角按鈕：換線路、選集、改用網頁播放
-            • 選單中可關閉原生播放器，改回網頁播放
             • 返回鍵：離開全螢幕 / 回上一頁
             """.trimIndent()
         }
