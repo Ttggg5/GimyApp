@@ -147,6 +147,22 @@
             </LinearLayout>
 
             <LinearLayout
+                android:id="@+id/btnDownload"
+                style="@style/PlayerAction"
+                android:contentDescription="下載這一集">
+
+                <ImageView
+                    android:id="@+id/downloadIcon"
+                    style="@style/PlayerActionIcon"
+                    android:src="@drawable/ic_download" />
+
+                <TextView
+                    android:id="@+id/downloadLabel"
+                    style="@style/PlayerActionLabel"
+                    android:text="下載" />
+            </LinearLayout>
+
+            <LinearLayout
                 android:id="@+id/cast"
                 style="@style/PlayerAction"
                 android:contentDescription="在其他裝置播放">

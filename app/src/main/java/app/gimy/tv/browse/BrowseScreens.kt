@@ -37,6 +37,9 @@ interface BrowseHost {
     fun openCard(card: Card)
     fun openListing(title: String, url: String)
 
+    /** Plays an episode page in the native player (offline when it is downloaded). */
+    fun openPlayer(url: String)
+
     /** Shows the Cloudflare check for [url]; [done] gets true once it passed. */
     fun verify(url: String, done: (Boolean) -> Unit)
     fun startVoice(done: (String) -> Unit)

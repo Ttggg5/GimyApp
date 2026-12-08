@@ -41,6 +41,9 @@ import app.gimy.tv.R
 import app.gimy.tv.cast.CastPicker
 import app.gimy.tv.cast.CastServer
 import app.gimy.tv.cast.RemotePlayer
+import app.gimy.tv.download.DownloadInfo
+import app.gimy.tv.download.Downloads
+import androidx.media3.exoplayer.offline.Download
 import org.json.JSONObject
 import java.util.concurrent.Executors
 import kotlin.math.abs
@@ -129,6 +132,10 @@ class PlayerActivity : AppCompatActivity(), RemotePlayer {
     private var seekDelta = 0L
     private var speed = 1f
     private var startOverrideMs = -1L
+    private var offline = false          // playing a downloaded episode
+    private var currentStream: String? = null
+    private var onlineOnly: String? = null // play this page online even if downloaded
+    private var btnDownload: View? = null
     private val prefs by lazy { getSharedPreferences("gimy", MODE_PRIVATE) }
 
     /** "過濾影片廣告": prefer lines without ads and cut inserted ad segments. */
@@ -186,10 +193,13 @@ class PlayerActivity : AppCompatActivity(), RemotePlayer {
             .setAllowCrossProtocolRedirects(true)
             .setConnectTimeoutMs(15_000)
             .setReadTimeoutMs(20_000)
+        val upstream = AdSkippingDataSource.Factory(http, ::adFilterOn) { n, secs ->
+            main.post { showBubble(R.drawable.ic_block, "已跳過 $n 段廣告（約 ${secs.toInt()} 秒）", 2500) }
+        }
+        // Phones: downloaded episodes (and downloaded parts) come from the download cache.
+        val dataSource = if (isTv) upstream else Downloads.playerDataSource(this, upstream)
         player = ExoPlayer.Builder(this)
-            .setMediaSourceFactory(DefaultMediaSourceFactory(AdSkippingDataSource.Factory(http, ::adFilterOn) { n, secs ->
-                main.post { showBubble(R.drawable.ic_block, "已跳過 $n 段廣告（約 ${secs.toInt()} 秒）", 2500) }
-            }))
+            .setMediaSourceFactory(DefaultMediaSourceFactory(dataSource))
             .setSeekBackIncrementMs(10_000)
             .setSeekForwardIncrementMs(10_000)
             .setHandleAudioBecomingNoisy(true)
@@ -260,6 +270,7 @@ class PlayerActivity : AppCompatActivity(), RemotePlayer {
         btnEpisodes = findViewById(R.id.btnEpisodes)
         btnSpeed = findViewById(R.id.btnSpeed)
         btnPrev = findViewById(R.id.btnPrev)
+        btnDownload = findViewById(R.id.btnDownload)
         seekBubble = findViewById(R.id.seekBubble)
         nextUp = findViewById(R.id.nextUp)
         nextUpTitle = findViewById(R.id.nextUpTitle)
@@ -285,6 +296,7 @@ class PlayerActivity : AppCompatActivity(), RemotePlayer {
         findViewById<View>(R.id.btnLines).setOnClickListener { chooseLine() }
         btnSpeed.setOnClickListener { chooseSpeed() }
         findViewById<View>(R.id.btnWeb).setOnClickListener { webPlayback() }
+        btnDownload?.setOnClickListener { downloadCurrent() }
         findViewById<View>(R.id.nextUpPlay).setOnClickListener { playNext() }
         findViewById<View>(R.id.nextUpCancel).setOnClickListener { cancelNextUp() }
 
@@ -350,8 +362,20 @@ class PlayerActivity : AppCompatActivity(), RemotePlayer {
         hideMessage()
         closePanel()
         player.stop()
+        offline = false
+        currentStream = null
         showLoading("正在取得影片…")
+        val tryOffline = !isTv && url != onlineOnly
         io.execute {
+            // Downloaded: play from the device, no network needed.
+            val download = if (tryOffline) runCatching { Downloads.completed(this, url) }.getOrNull() else null
+            val info = download?.let(Downloads::info)
+            if (download != null && info != null) {
+                val online = Downloads.isOnline(this)
+                val page = info.toWatchPage { u -> online || Downloads.completed(this, u) != null }
+                main.post { if (gen == generation && !isFinishing) playOffline(page, download) }
+                return@execute
+            }
             val result = runCatching { client.load(url) }
             main.post {
                 if (gen != generation || isFinishing) return@post
@@ -363,9 +387,9 @@ class PlayerActivity : AppCompatActivity(), RemotePlayer {
         }
     }
 
-    private fun onPageLoaded(p: WatchPage, l: List<Line>) {
+    /** Title, buttons and history for a newly loaded episode (online or offline). */
+    private fun bindPage(p: WatchPage) {
         page = p
-        lines = l
         currentUrl = p.url
         store.recordWatch(p)
         titleView.text = p.title
@@ -377,6 +401,14 @@ class PlayerActivity : AppCompatActivity(), RemotePlayer {
             btnNext.visibility = if (p.nextUrl != null) View.VISIBLE else View.GONE
         }
         btnEpisodes.visibility = if (p.episodes.size > 1) View.VISIBLE else View.GONE
+        setAvailable(findViewById(R.id.btnLines), !offline)
+        setAvailable(findViewById(R.id.btnWeb), !offline)
+        updateDownloadButton()
+    }
+
+    private fun onPageLoaded(p: WatchPage, l: List<Line>) {
+        lines = l
+        bindPage(p)
         val preferred = store.preferredSid(p.vodId)
         val start = l.indexOfFirst { it.sid == preferred && it.supported }.takeIf { it >= 0 }
             ?: lineOrder().firstOrNull { l[it].supported }
@@ -411,12 +443,30 @@ class PlayerActivity : AppCompatActivity(), RemotePlayer {
         }
     }
 
+    /** A downloaded episode: no page or line lookup, the stream comes from the download cache. */
+    private fun playOffline(p: WatchPage, download: Download) {
+        offline = true
+        lines = emptyList()
+        lineIndex = -1
+        bindPage(p)
+        subtitleView.text = listOf(p.episodeName, "離線播放").filter { it.isNotBlank() }.joinToString(" · ")
+        val resume = startOverrideMs.takeIf { it >= 0 }?.also { startOverrideMs = -1 } ?: store.position(p.url)
+        if (resume > 0) showBubble(R.drawable.ic_play, "從 ${formatTime(resume)} 繼續播放", 2500)
+        playItem(download.request.toMediaItem().buildUpon(), p, resume)
+    }
+
     private fun startStream(p: WatchPage, streamUrl: String, positionMs: Long) {
-        val item = MediaItem.Builder()
-            .setUri(streamUrl)
-            .setMimeType(MimeTypes.APPLICATION_M3U8) // every line is HLS; some segments have no extension
-            .setMediaMetadata(MediaMetadata.Builder().setTitle(p.displayTitle).build())
-            .build()
+        currentStream = streamUrl
+        playItem(
+            MediaItem.Builder()
+                .setUri(streamUrl)
+                .setMimeType(MimeTypes.APPLICATION_M3U8), // every line is HLS; some segments have no extension
+            p, positionMs,
+        )
+    }
+
+    private fun playItem(builder: MediaItem.Builder, p: WatchPage, positionMs: Long) {
+        val item = builder.setMediaMetadata(MediaMetadata.Builder().setTitle(p.displayTitle).build()).build()
         player.setMediaItem(item, positionMs.coerceAtLeast(0))
         player.setPlaybackSpeed(speed)
         player.prepare()
@@ -447,6 +497,15 @@ class PlayerActivity : AppCompatActivity(), RemotePlayer {
 
         override fun onPlayerError(error: PlaybackException) {
             val pos = player.currentPosition
+            if (offline) {
+                hideLoading()
+                showMessage(
+                    "無法播放已下載的影片",
+                    "下載的檔案可能不完整（${error.errorCodeName}）。",
+                    listOf("線上播放" to { playOnline(pos) }, "離開" to { finish() }),
+                )
+                return
+            }
             val line = lines.getOrNull(lineIndex) ?: return
             // Signed parse-line URLs can expire: resolve once more before switching.
             if (line.mode != "yt" && !reResolved) {
@@ -561,6 +620,74 @@ class PlayerActivity : AppCompatActivity(), RemotePlayer {
         load(url)
     }
 
+    /** Plays the current episode from the network instead of the download. */
+    private fun playOnline(positionMs: Long) {
+        onlineOnly = currentUrl
+        startOverrideMs = positionMs
+        load(currentUrl)
+    }
+
+    // ---------------------------------------------------------------------
+    // Download (phones)
+    // ---------------------------------------------------------------------
+
+    private fun downloadCurrent() {
+        val p = page ?: return
+        if (offline) {
+            showBubble(R.drawable.ic_download_done, "這一集已下載，正在離線播放", 2000)
+            return
+        }
+        Downloads.askNotificationPermission(this)
+        io.execute {
+            val d = Downloads.get(this, p.url)
+            main.post {
+                if (isFinishing) return@post
+                when {
+                    d?.state == Download.STATE_COMPLETED -> showBubble(R.drawable.ic_download_done, "這一集已下載", 2000)
+                    d != null && d.state != Download.STATE_FAILED ->
+                        showBubble(R.drawable.ic_download, Downloads.statusText(this, d), 2000)
+                    else -> {
+                        val line = lines.getOrNull(lineIndex)
+                        val stream = currentStream
+                        if (line != null && stream != null && line.mode == "yt" && player.playbackState != Player.STATE_IDLE) {
+                            // The line that is playing works: download it.
+                            Downloads.enqueue(this, DownloadInfo.of(p, line.sid, emptyList()), stream)
+                            showBubble(R.drawable.ic_download, "已加入下載：${p.episodeName.ifBlank { p.title }}", 2500)
+                            main.postDelayed({ updateDownloadButton() }, 500)
+                        } else {
+                            showBubble(R.drawable.ic_download, "正在加入下載…", 1500)
+                            Downloads.add(this, listOf(p.url)) { msg ->
+                                if (!isFinishing) {
+                                    showBubble(R.drawable.ic_download, msg, 2500)
+                                    updateDownloadButton()
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /** "下載" / "下載中" / "已下載" on the phone's action. */
+    private fun updateDownloadButton() {
+        val b = btnDownload ?: return
+        val url = page?.url ?: return
+        io.execute {
+            val d = runCatching { Downloads.get(this, url) }.getOrNull()
+            main.post {
+                if (page?.url != url) return@post
+                val (icon, label) = when {
+                    offline || d?.state == Download.STATE_COMPLETED -> R.drawable.ic_download_done to "已下載"
+                    d != null && d.state != Download.STATE_FAILED -> R.drawable.ic_download to "下載中"
+                    else -> R.drawable.ic_download to "下載"
+                }
+                b.findViewById<android.widget.ImageView>(R.id.downloadIcon)?.setImageResource(icon)
+                b.findViewById<TextView>(R.id.downloadLabel)?.text = label
+            }
+        }
+    }
+
     private fun playNext() {
         val next = page?.nextUrl ?: return
         load(next)
@@ -578,6 +705,10 @@ class PlayerActivity : AppCompatActivity(), RemotePlayer {
     }
 
     private fun webPlayback() {
+        if (offline) {
+            showBubble(R.drawable.ic_download_done, "離線播放中，無法用網頁播放", 2000)
+            return
+        }
         savePosition()
         setResult(RESULT_WEB_PLAYBACK, Intent().putExtra(EXTRA_URL, currentUrl))
         currentUrl = "" // keep the result set above
@@ -685,6 +816,7 @@ class PlayerActivity : AppCompatActivity(), RemotePlayer {
     }
 
     private fun updateSubtitle() {
+        if (offline) return
         val p = page ?: return
         val line = lines.getOrNull(lineIndex) ?: return
         subtitleView.text = listOf(p.episodeName, "${line.name}（共 ${lines.size} 條）")
@@ -783,11 +915,17 @@ class PlayerActivity : AppCompatActivity(), RemotePlayer {
         actions += "播放速度（${speedLabel(speed)}）" to { chooseSpeed() }
         actions += "過濾影片廣告（${if (adFilterOn()) "開" else "關"}）" to { toggleAdFilter() }
         actions += "從頭播放" to { player.seekTo(0); player.play() }
-        actions += "用網頁播放" to { webPlayback() }
+        if (offline) actions += "改用線上播放" to { playOnline(player.currentPosition) }
+        else actions += "用網頁播放" to { webPlayback() }
+        if (!isTv && !offline) actions += "下載這一集（離線觀看）" to { downloadCurrent() }
         showPanel(p.displayTitle, actions.map { PanelItem(it.first) }) { actions[it].second() }
     }
 
     private fun chooseLine() {
+        if (offline) {
+            showBubble(R.drawable.ic_download_done, "離線播放中：使用下載的線路", 2000)
+            return
+        }
         if (lines.isEmpty()) return
         val items = lines.mapIndexed { i, l ->
             val tag = when {

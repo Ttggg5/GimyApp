@@ -8,6 +8,7 @@ import android.os.Looper
 import android.view.View
 import android.widget.Button
 import android.widget.TextView
+import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
@@ -17,6 +18,9 @@ import androidx.core.view.updatePadding
 import androidx.core.widget.NestedScrollView
 import app.gimy.tv.AppUa
 import app.gimy.tv.R
+import app.gimy.tv.download.Downloads
+import app.gimy.tv.ui.OptionSheet
+import androidx.media3.exoplayer.offline.Download
 import app.gimy.tv.player.GmtvClient
 import app.gimy.tv.player.PlaybackStore
 import app.gimy.tv.player.PlayerActivity
@@ -31,6 +35,7 @@ import java.util.concurrent.Executors
  * Results for the caller: [RESULT_WEB_PAGE] (show [EXTRA_URL] in the web view)
  * or [RESULT_WEB_PLAYBACK] (play [EXTRA_URL] with the site's own player).
  */
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 class DetailActivity : AppCompatActivity() {
 
     companion object {
@@ -101,7 +106,12 @@ class DetailActivity : AppCompatActivity() {
                 app.gimy.tv.cast.CastPicker.show(this@DetailActivity, target, store.position(target))
             }
         }
+        findViewById<View>(R.id.download).apply {
+            visibility = if (app.gimy.tv.GimyApplication.isTv(this@DetailActivity)) View.GONE else View.VISIBLE
+            setOnClickListener { chooseDownload() }
+        }
         findViewById<Button>(R.id.web).setOnClickListener { finishWith(RESULT_WEB_PAGE, page?.url ?: url) }
+        findViewById<View>(R.id.webIcon).setOnClickListener { finishWith(RESULT_WEB_PAGE, page?.url ?: url) }
         findViewById<Button>(R.id.stateWeb).setOnClickListener { finishWith(RESULT_WEB_PAGE, url) }
         findViewById<Button>(R.id.retry).setOnClickListener { load() }
         load()
@@ -159,6 +169,46 @@ class DetailActivity : AppCompatActivity() {
             if (p.episodes.isEmpty() || p.episodes.any { it.url == last }) return last
         }
         return p.episodes.firstOrNull()?.url ?: p.url
+    }
+
+    /** Download sheet: all episodes, or one; shows what is downloaded already. */
+    private fun chooseDownload() {
+        val p = page ?: return
+        val eps = p.episodes.ifEmpty { listOf(app.gimy.tv.player.Episode(p.episodeName.ifBlank { "正片" }, url, true)) }
+        Downloads.askNotificationPermission(this)
+        io.execute {
+            val states = eps.associate { it.url to Downloads.get(this, it.url) }
+            main.post {
+                if (isFinishing || isDestroyed) return@post
+                val done = states.values.count { it?.state == Download.STATE_COMPLETED }
+                val todo = eps.filter { states[it.url].let { d -> d == null || d.state == Download.STATE_FAILED } }
+                val options = ArrayList<OptionSheet.Option>()
+                if (eps.size > 1) {
+                    options += OptionSheet.Option(
+                        "下載全部 ${eps.size} 集", R.drawable.ic_download,
+                        detail = if (done > 0) "已下載 $done 集" else null,
+                        enabled = todo.isNotEmpty(),
+                    ) { startDownload(todo.map { it.url }) }
+                }
+                eps.forEach { ep ->
+                    val d = states[ep.url]
+                    val busy = d != null && d.state != Download.STATE_FAILED
+                    options += OptionSheet.Option(
+                        ep.name.ifBlank { "正片" },
+                        if (d?.state == Download.STATE_COMPLETED) R.drawable.ic_download_done else R.drawable.ic_download,
+                        detail = d?.let { Downloads.statusText(this, it).substringBefore(" · ") },
+                        enabled = !busy,
+                    ) { startDownload(listOf(ep.url)) }
+                }
+                OptionSheet.show(this, "下載（離線觀看）", "${p.title}　·　下載的影片可在「下載」分頁找到", options)
+            }
+        }
+    }
+
+    private fun startDownload(urls: List<String>) {
+        if (urls.isEmpty()) return
+        if (urls.size > 1) Toast.makeText(this, "正在加入 ${urls.size} 集…", Toast.LENGTH_SHORT).show()
+        Downloads.add(this, urls) { msg -> Toast.makeText(applicationContext, msg, Toast.LENGTH_LONG).show() }
     }
 
     private fun playEpisode(episodeUrl: String) {

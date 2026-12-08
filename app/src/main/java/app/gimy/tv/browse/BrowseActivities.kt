@@ -63,6 +63,12 @@ abstract class BaseBrowseActivity : AppCompatActivity(), BrowseHost {
             }
         }
 
+    private val playerLauncher =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            val url = result.data?.getStringExtra(app.gimy.tv.player.PlayerActivity.EXTRA_URL) ?: return@registerForActivityResult
+            if (result.resultCode == app.gimy.tv.player.PlayerActivity.RESULT_WEB_PLAYBACK) openWeb(url, playback = true)
+        }
+
     private val verifyLauncher =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
             val cb = verifyDone
@@ -92,6 +98,10 @@ abstract class BaseBrowseActivity : AppCompatActivity(), BrowseHost {
 
     override fun openCard(card: Card) {
         detailLauncher.launch(DetailActivity.intent(this, card.url))
+    }
+
+    override fun openPlayer(url: String) {
+        playerLauncher.launch(app.gimy.tv.player.PlayerActivity.intent(this, url, AppUa.get(this)))
     }
 
     override fun openListing(title: String, url: String) {
@@ -140,8 +150,12 @@ class BrowseActivity : BaseBrowseActivity() {
     companion object {
         private const val PREFS = "gimy"
         const val PREF_NATIVE = "native_player"
+
+        /** Open the downloads tab (from the download notification). */
+        const val EXTRA_DOWNLOADS = "open_downloads"
         private const val PREF_HELP = "browse_help_shown"
         private const val WEB_LABEL = "網頁版"
+        private const val DOWNLOADS_LABEL = "下載"
 
         fun nativeEnabled(context: Context) =
             context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(PREF_NATIVE, true)
@@ -172,6 +186,7 @@ class BrowseActivity : BaseBrowseActivity() {
         Dest("分類", R.drawable.ic_category, { GridFragment.of(BrowseParser.allUrl(BrowseParser.CATEGORIES[0].first), categories = true) }),
         Dest("排行", R.drawable.ic_rank, { RankingFragment() }),
         Dest("紀錄", R.drawable.ic_history, { HistoryFragment() }),
+        Dest(DOWNLOADS_LABEL, R.drawable.ic_download, { app.gimy.tv.download.DownloadsFragment() }),
     )
 
     private fun tvDests(): List<Dest> {
@@ -233,7 +248,15 @@ class BrowseActivity : BaseBrowseActivity() {
             findViewById<View>(R.id.moreButton).setOnClickListener { showOptions() }
         }
 
-        select(savedInstanceState?.getInt("dest") ?: home)
+        val downloads = dests.indexOfFirst { it.label == DOWNLOADS_LABEL }
+        select(
+            if (savedInstanceState == null && downloads >= 0 && intent.getBooleanExtra(EXTRA_DOWNLOADS, false)) downloads
+            else savedInstanceState?.getInt("dest") ?: home
+        )
+        // Downloads that were waiting (e.g. the service could not start in the background).
+        if (!railLayout && java.io.File(filesDir, "downloads").exists()) {
+            handler.postDelayed({ app.gimy.tv.download.Downloads.startService(this) }, 1500)
+        }
         if (railLayout) nav.getChildAt(current)?.requestFocus()
 
         val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
@@ -243,6 +266,12 @@ class BrowseActivity : BaseBrowseActivity() {
         } else if (savedInstanceState == null) {
             handler.postDelayed({ updater.checkAutomatically() }, 4000)
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (!::dests.isInitialized || !intent.getBooleanExtra(EXTRA_DOWNLOADS, false)) return
+        dests.indexOfFirst { it.label == DOWNLOADS_LABEL }.takeIf { it >= 0 }?.let { select(it) }
     }
 
     override fun onResume() {

@@ -43,6 +43,8 @@ class DetailView(root: View, loadImages: Boolean = true, onEpisode: (Episode) ->
                 width = 0
                 weight = 1f
             }
+            root.findViewById<View>(R.id.web).visibility = View.GONE
+            root.findViewById<View>(R.id.webIcon).visibility = View.VISIBLE
         }
         episodes.adapter = adapter
         episodes.itemAnimator = null
@@ -85,8 +87,8 @@ class DetailView(root: View, loadImages: Boolean = true, onEpisode: (Episode) ->
     fun bindProgress(p: WatchPage, last: HistoryEntry?, positionMs: Long) {
         adapter.lastWatchedUrl = last?.episodeUrl
         play.text = if (last != null) {
-            val at = if (positionMs > 0) "　${formatTime(positionMs)}" else ""
-            if (p.episodes.size > 1) "▶  繼續　${last.episodeName}$at" else "▶  繼續播放$at"
+            val at = if (positionMs > 0) " ${formatTime(positionMs)}" else ""
+            if (p.episodes.size > 1) "▶  繼續 ${last.episodeName}$at" else "▶  繼續播放$at"
         } else {
             "▶  播放"
         }

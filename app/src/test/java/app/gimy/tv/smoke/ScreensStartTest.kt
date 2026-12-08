@@ -62,6 +62,18 @@ class ScreensStartTest {
 
     @Test @Config(qualifiers = "television") fun playerTv() = start<app.gimy.tv.player.PlayerActivity>(playerIntent())
 
+    /** The download notification opens the downloads tab (phones). */
+    @Test fun downloadsTab() {
+        val intent = Intent(ctx, BrowseActivity::class.java).putExtra(BrowseActivity.EXTRA_DOWNLOADS, true)
+        val c = Robolectric.buildActivity(BrowseActivity::class.java, intent).setup()
+        shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(2))
+        val f = c.get().supportFragmentManager.fragments.firstOrNull { it.isVisible }
+        assertTrue("downloads tab shown, got $f", f is app.gimy.tv.download.DownloadsFragment)
+        val text = f!!.requireView().findViewById<android.widget.TextView>(app.gimy.tv.R.id.stateText).text.toString()
+        assertTrue(text, text.startsWith("還沒有下載的影片"))
+        c.pause().stop().destroy()
+    }
+
     @Test fun remoteControl() = start<app.gimy.tv.cast.RemoteControlActivity>(
         app.gimy.tv.cast.RemoteControlActivity.intent(ctx, app.gimy.tv.cast.CastDevice("客廳電視", "127.0.0.1", 1))
     )

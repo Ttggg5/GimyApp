@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Gimy TV</string>
+    <string name="download_channel">下載</string>
 </resources>
