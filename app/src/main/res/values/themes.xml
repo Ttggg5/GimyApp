@@ -58,4 +58,33 @@
         <item name="android:textColor">@color/on_focus_text</item>
         <item name="android:background">@drawable/btn_secondary_bg</item>
     </style>
+
+    <!-- Player control buttons (icon + label pill). -->
+    <style name="PlayerChip">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">44dp</item>
+        <item name="android:layout_marginEnd">10dp</item>
+        <item name="android:paddingStart">14dp</item>
+        <item name="android:paddingEnd">16dp</item>
+        <item name="android:gravity">center</item>
+        <item name="android:drawablePadding">8dp</item>
+        <item name="android:drawableTint">@color/player_on_btn</item>
+        <item name="android:textColor">@color/player_on_btn</item>
+        <item name="android:textSize">15sp</item>
+        <item name="android:background">@drawable/player_btn_bg</item>
+        <item name="android:focusable">true</item>
+        <item name="android:clickable">true</item>
+        <item name="android:singleLine">true</item>
+    </style>
+
+    <style name="PlayerRound">
+        <item name="android:layout_width">56dp</item>
+        <item name="android:layout_height">56dp</item>
+        <item name="android:padding">14dp</item>
+        <item name="android:scaleType">fitCenter</item>
+        <item name="android:background">@drawable/player_round_bg</item>
+        <item name="android:tint">@color/player_on_btn</item>
+        <item name="android:focusable">true</item>
+        <item name="android:clickable">true</item>
+    </style>
 </resources>

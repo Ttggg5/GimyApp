@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The big play / pause button: brand red, white when focused. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_focused="true"><shape android:shape="oval"><solid android:color="#FFFFFFFF" /></shape></item>
+    <item android:state_pressed="true"><shape android:shape="oval"><solid android:color="#B5241F" /></shape></item>
+    <item><shape android:shape="oval"><solid android:color="@color/brand" /></shape></item>
+</selector>

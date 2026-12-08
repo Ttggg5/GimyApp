@@ -17,4 +17,6 @@
     <dimen name="rail_collapsed">72dp</dimen>
     <dimen name="rail_expanded">220dp</dimen>
     <dimen name="hero_h">200dp</dimen>
+    <dimen name="player_padding">20dp</dimen>
+    <dimen name="player_panel_w">300dp</dimen>
 </resources>

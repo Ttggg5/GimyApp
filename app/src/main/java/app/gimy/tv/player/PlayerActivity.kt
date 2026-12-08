@@ -1,20 +1,21 @@
 package app.gimy.tv.player
 
-import android.app.AlertDialog
-import android.app.UiModeManager
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
-import android.content.res.Configuration
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.view.GestureDetector
 import android.view.KeyEvent
+import android.view.LayoutInflater
+import android.view.MotionEvent
 import android.view.View
+import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.ImageButton
+import android.widget.LinearLayout
 import android.widget.TextView
-import android.widget.Toast
 import androidx.annotation.OptIn
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.WindowCompat
@@ -30,9 +31,15 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.ui.DefaultTimeBar
 import androidx.media3.ui.PlayerView
+import androidx.media3.ui.TimeBar
+import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
+import app.gimy.tv.GimyApplication
 import app.gimy.tv.R
 import java.util.concurrent.Executors
+import kotlin.math.abs
 
 /**
  * Native (ExoPlayer) playback of a gmtv.app episode page.
@@ -41,6 +48,9 @@ import java.util.concurrent.Executors
  * HTTP (see [GmtvClient]); the m3u8 is played directly. On failure it switches
  * line automatically (like the site, at most 3 times) and finally offers to
  * play the page in the WebView instead ([RESULT_WEB_PLAYBACK]).
+ *
+ * UI: own controls (top bar, progress, buttons), a side panel for lines /
+ * episodes / speed, a next-episode countdown, and remote / touch gestures.
  */
 @OptIn(UnstableApi::class)
 class PlayerActivity : AppCompatActivity() {
@@ -53,6 +63,9 @@ class PlayerActivity : AppCompatActivity() {
         const val RESULT_WEB_PLAYBACK = RESULT_FIRST_USER
 
         private const val MAX_AUTO_SWITCH = 3
+        private const val HIDE_AFTER_MS = 4_000L
+        private const val NEXT_UP_MS = 15_000L
+        private val SPEEDS = listOf(0.75f, 1f, 1.25f, 1.5f, 2f)
 
         fun intent(context: Context, url: String, userAgent: String): Intent =
             Intent(context, PlayerActivity::class.java)
@@ -60,12 +73,30 @@ class PlayerActivity : AppCompatActivity() {
                 .putExtra(EXTRA_USER_AGENT, userAgent)
     }
 
+    // Views
     private lateinit var playerView: PlayerView
-    private lateinit var topBar: View
+    private lateinit var controls: View
     private lateinit var titleView: TextView
     private lateinit var subtitleView: TextView
+    private lateinit var timeBar: DefaultTimeBar
+    private lateinit var positionView: TextView
+    private lateinit var durationView: TextView
+    private lateinit var btnPlay: TextView
+    private lateinit var btnNext: View
+    private lateinit var btnEpisodes: View
+    private lateinit var btnSpeed: TextView
+    private lateinit var centerPlay: ImageButton
+    private lateinit var seekBubble: TextView
+    private lateinit var nextUp: View
+    private lateinit var nextUpTitle: TextView
+    private lateinit var nextUpCount: TextView
     private lateinit var loading: View
     private lateinit var loadingText: TextView
+    private lateinit var message: View
+    private lateinit var panel: View
+    private lateinit var panelTitle: TextView
+    private lateinit var panelList: RecyclerView
+
     private lateinit var player: ExoPlayer
     private lateinit var client: GmtvClient
     private lateinit var store: PlaybackStore
@@ -74,6 +105,7 @@ class PlayerActivity : AppCompatActivity() {
     private val main = Handler(Looper.getMainLooper())
     private var isTv = false
 
+    // State
     private var page: WatchPage? = null
     private var lines: List<Line> = emptyList()
     private var lineIndex = -1
@@ -83,8 +115,23 @@ class PlayerActivity : AppCompatActivity() {
     private var reResolved = false      // a parse line already re-resolved after an error
     private var centerDown = false
     private var centerLong = false
-    private var dialog: AlertDialog? = null
+    private var scrubbing = false
+    private var nextUpCancelled = false
+    private var shownOnce = false
+    private var seekDelta = 0L
+    private var speed = 1f
 
+    private val hideControlsTask = Runnable { hideControls() }
+    private val hideBubbleTask = Runnable {
+        seekBubble.visibility = View.GONE
+        seekDelta = 0
+    }
+    private val progressTask = object : Runnable {
+        override fun run() {
+            updateProgress()
+            main.postDelayed(this, 500)
+        }
+    }
     private val savePositionTask = object : Runnable {
         override fun run() {
             savePosition()
@@ -112,20 +159,14 @@ class PlayerActivity : AppCompatActivity() {
         }
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
-        isTv = detectTv()
+        isTv = GimyApplication.isTv(this)
         val ua = intent.getStringExtra(EXTRA_USER_AGENT).orEmpty()
             .ifBlank { System.getProperty("http.agent").orEmpty() }
             .ifBlank { "Mozilla/5.0" } // some hosts reject requests without a User-Agent
         client = GmtvClient(ua)
         store = PlaybackStore(this)
 
-        playerView = findViewById(R.id.playerView)
-        topBar = findViewById(R.id.topBar)
-        titleView = findViewById(R.id.title)
-        subtitleView = findViewById(R.id.subtitle)
-        loading = findViewById(R.id.loading)
-        loadingText = findViewById(R.id.loadingText)
-        findViewById<ImageButton>(R.id.menuButton).setOnClickListener { showOptions() }
+        bindViews()
 
         val http = DefaultHttpDataSource.Factory()
             .setUserAgent(ua)
@@ -146,15 +187,8 @@ class PlayerActivity : AppCompatActivity() {
             true,
         )
         player.addListener(playerListener)
-
         playerView.player = player
         playerView.keepScreenOn = true
-        playerView.setShowNextButton(false)
-        playerView.setShowPreviousButton(false)
-        playerView.controllerShowTimeoutMs = 4000
-        playerView.setControllerVisibilityListener(PlayerView.ControllerVisibilityListener { v ->
-            topBar.visibility = if (v == View.VISIBLE || page == null) View.VISIBLE else View.GONE
-        })
 
         val url = intent.getStringExtra(EXTRA_URL)
         if (url.isNullOrBlank()) {
@@ -164,15 +198,20 @@ class PlayerActivity : AppCompatActivity() {
         load(url)
     }
 
+    override fun onStart() {
+        super.onStart()
+        main.post(progressTask)
+    }
+
     override fun onStop() {
         savePosition()
         player.pause()
+        main.removeCallbacks(progressTask)
         super.onStop()
     }
 
     override fun onDestroy() {
         main.removeCallbacksAndMessages(null)
-        dialog?.dismiss()
         player.release()
         io.shutdownNow()
         super.onDestroy()
@@ -184,11 +223,93 @@ class PlayerActivity : AppCompatActivity() {
         super.finish()
     }
 
-    private fun detectTv(): Boolean {
-        val ui = getSystemService(UI_MODE_SERVICE) as? UiModeManager
-        if (ui?.currentModeType == Configuration.UI_MODE_TYPE_TELEVISION) return true
-        if (packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)) return true
-        return !packageManager.hasSystemFeature(PackageManager.FEATURE_TOUCHSCREEN)
+    @SuppressLint("ClickableViewAccessibility")
+    private fun bindViews() {
+        playerView = findViewById(R.id.playerView)
+        controls = findViewById(R.id.controls)
+        titleView = findViewById(R.id.title)
+        subtitleView = findViewById(R.id.subtitle)
+        timeBar = findViewById(R.id.timeBar)
+        positionView = findViewById(R.id.position)
+        durationView = findViewById(R.id.duration)
+        btnPlay = findViewById(R.id.btnPlay)
+        btnNext = findViewById(R.id.btnNext)
+        btnEpisodes = findViewById(R.id.btnEpisodes)
+        btnSpeed = findViewById(R.id.btnSpeed)
+        centerPlay = findViewById(R.id.centerPlay)
+        seekBubble = findViewById(R.id.seekBubble)
+        nextUp = findViewById(R.id.nextUp)
+        nextUpTitle = findViewById(R.id.nextUpTitle)
+        nextUpCount = findViewById(R.id.nextUpCount)
+        loading = findViewById(R.id.loading)
+        loadingText = findViewById(R.id.loadingText)
+        message = findViewById(R.id.message)
+        panel = findViewById(R.id.panel)
+        panelTitle = findViewById(R.id.panelTitle)
+        panelList = findViewById(R.id.panelList)
+        panelList.layoutManager = LinearLayoutManager(this)
+        panelList.itemAnimator = null
+
+        // TV uses the button row; the big centre buttons are for touch.
+        findViewById<View>(R.id.centerControls).visibility = if (isTv) View.GONE else View.VISIBLE
+
+        findViewById<View>(R.id.back).setOnClickListener { finish() }
+        btnPlay.setOnClickListener { togglePlay() }
+        centerPlay.setOnClickListener { togglePlay() }
+        findViewById<View>(R.id.btnRew).setOnClickListener { seekMs(-10_000) }
+        findViewById<View>(R.id.btnFwd).setOnClickListener { seekMs(10_000) }
+        findViewById<View>(R.id.centerRew).setOnClickListener { seekMs(-10_000) }
+        findViewById<View>(R.id.centerFwd).setOnClickListener { seekMs(10_000) }
+        btnNext.setOnClickListener { playNext() }
+        btnEpisodes.setOnClickListener { chooseEpisode() }
+        findViewById<View>(R.id.btnLines).setOnClickListener { chooseLine() }
+        btnSpeed.setOnClickListener { chooseSpeed() }
+        findViewById<View>(R.id.btnWeb).setOnClickListener { webPlayback() }
+        findViewById<View>(R.id.nextUpPlay).setOnClickListener { playNext() }
+        findViewById<View>(R.id.nextUpCancel).setOnClickListener { cancelNextUp() }
+
+        timeBar.setKeyTimeIncrement(10_000)
+        timeBar.addListener(object : TimeBar.OnScrubListener {
+            override fun onScrubStart(timeBar: TimeBar, position: Long) {
+                scrubbing = true
+                main.removeCallbacks(hideControlsTask)
+            }
+
+            override fun onScrubMove(timeBar: TimeBar, position: Long) {
+                positionView.text = formatTime(position)
+            }
+
+            override fun onScrubStop(timeBar: TimeBar, position: Long, canceled: Boolean) {
+                scrubbing = false
+                if (!canceled) player.seekTo(position)
+                scheduleHide()
+            }
+        })
+
+        // Touch: tap = show / hide controls; double tap on the sides = seek 10 s.
+        val gestures = GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
+            override fun onDown(e: MotionEvent) = true
+
+            override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
+                when {
+                    panel.visibility == View.VISIBLE -> closePanel()
+                    controls.visibility == View.VISIBLE -> hideControls()
+                    else -> showControls()
+                }
+                return true
+            }
+
+            override fun onDoubleTap(e: MotionEvent): Boolean {
+                val w = findViewById<View>(R.id.touchLayer).width
+                when {
+                    e.x < w / 3f -> seekMs(-10_000)
+                    e.x > w * 2 / 3f -> seekMs(10_000)
+                    else -> togglePlay()
+                }
+                return true
+            }
+        })
+        findViewById<View>(R.id.touchLayer).setOnTouchListener { _, ev -> gestures.onTouchEvent(ev) }
     }
 
     // ---------------------------------------------------------------------
@@ -204,6 +325,10 @@ class PlayerActivity : AppCompatActivity() {
         lines = emptyList()
         lineIndex = -1
         autoSwitches = 0
+        nextUpCancelled = false
+        nextUp.visibility = View.GONE
+        hideMessage()
+        closePanel()
         player.stop()
         showLoading("正在取得影片…")
         io.execute {
@@ -223,7 +348,9 @@ class PlayerActivity : AppCompatActivity() {
         lines = l
         currentUrl = p.url
         store.recordWatch(p)
-        titleView.text = p.displayTitle
+        titleView.text = p.title
+        btnNext.visibility = if (p.nextUrl != null) View.VISIBLE else View.GONE
+        btnEpisodes.visibility = if (p.episodes.size > 1) View.VISIBLE else View.GONE
         val preferred = store.preferredSid(p.vodId)
         val start = l.indexOfFirst { it.sid == preferred && it.supported }.takeIf { it >= 0 }
             ?: l.indexOfFirst { it.supported }
@@ -232,7 +359,7 @@ class PlayerActivity : AppCompatActivity() {
             return
         }
         val resume = store.position(p.url)
-        if (resume > 0) toast("從 ${fmt(resume)} 繼續播放")
+        if (resume > 0) showBubble(R.drawable.ic_play, "從 ${formatTime(resume)} 繼續播放", 2500)
         playLine(start, resume)
     }
 
@@ -264,6 +391,7 @@ class PlayerActivity : AppCompatActivity() {
             .setMediaMetadata(MediaMetadata.Builder().setTitle(p.displayTitle).build())
             .build()
         player.setMediaItem(item, positionMs.coerceAtLeast(0))
+        player.setPlaybackSpeed(speed)
         player.prepare()
         player.playWhenReady = true
         main.removeCallbacks(savePositionTask)
@@ -276,11 +404,19 @@ class PlayerActivity : AppCompatActivity() {
                 Player.STATE_READY -> {
                     hideLoading()
                     autoSwitches = 0
+                    if (!shownOnce) {
+                        shownOnce = true
+                        showControls()
+                    }
                 }
                 Player.STATE_ENDED -> onEnded()
                 else -> Unit
             }
         }
+
+        override fun onIsPlayingChanged(isPlaying: Boolean) = updatePlayButtons()
+
+        override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) = updatePlayButtons()
 
         override fun onPlayerError(error: PlaybackException) {
             val pos = player.currentPosition
@@ -303,7 +439,7 @@ class PlayerActivity : AppCompatActivity() {
                 }
                 return
             }
-            onLineFailed("${error.errorCodeName}", pos)
+            onLineFailed(error.errorCodeName, pos)
         }
     }
 
@@ -314,46 +450,46 @@ class PlayerActivity : AppCompatActivity() {
             ?: (0 until lineIndex).firstOrNull { lines[it].supported }
         if (next != null && autoSwitches < MAX_AUTO_SWITCH) {
             autoSwitches++
-            toast("${failed?.name ?: "線路"} 無法播放，改用 ${lines[next].name}")
+            showBubble(R.drawable.ic_swap, "${failed?.name ?: "線路"} 無法播放，改用 ${lines[next].name}", 2500)
             playLine(next, positionMs)
             return
         }
         hideLoading()
-        showDialog(
-            AlertDialog.Builder(this)
-                .setTitle("無法播放")
-                .setMessage("${failed?.name ?: "這條線路"} 無法播放（$reason）。")
-                .setPositiveButton("換線路") { _, _ -> chooseLine() }
-                .setNeutralButton("用網頁播放") { _, _ -> webPlayback() }
-                .setNegativeButton("離開") { _, _ -> finish() }
-                .setCancelable(false)
+        showMessage(
+            "無法播放",
+            "${failed?.name ?: "這條線路"} 無法播放（$reason）。",
+            listOf("換線路" to { chooseLine() }, "用網頁播放" to { webPlayback() }, "離開" to { finish() }),
         )
     }
 
-    private fun showLoadFailure(message: String) {
+    private fun showLoadFailure(text: String) {
         hideLoading()
-        showDialog(
-            AlertDialog.Builder(this)
-                .setTitle("無法取得影片")
-                .setMessage(message)
-                .setPositiveButton("重試") { _, _ -> load(currentUrl) }
-                .setNeutralButton("用網頁播放") { _, _ -> webPlayback() }
-                .setNegativeButton("離開") { _, _ -> finish() }
-                .setCancelable(false)
+        showMessage(
+            "無法取得影片",
+            text,
+            listOf("重試" to { load(currentUrl) }, "用網頁播放" to { webPlayback() }, "離開" to { finish() }),
         )
     }
 
     private fun onEnded() {
         val p = page ?: return
         store.clearPosition(p.url)
-        val next = p.nextUrl
-        if (next != null) {
-            toast("播放下一集")
-            load(next)
+        nextUp.visibility = View.GONE
+        if (p.nextUrl != null && !nextUpCancelled) {
+            playNext()
         } else {
-            toast("已經是最後一集")
-            playerView.showController()
+            showControls()
+            if (p.nextUrl == null) showBubble(R.drawable.ic_check, "已經是最後一集", 2500)
         }
+    }
+
+    private fun playNext() {
+        val next = page?.nextUrl ?: return
+        load(next)
+    }
+
+    private fun playPrevious() {
+        page?.prevUrl?.let { load(it) }
     }
 
     private fun savePosition() {
@@ -371,62 +507,262 @@ class PlayerActivity : AppCompatActivity() {
     }
 
     // ---------------------------------------------------------------------
-    // Menus
+    // Controls
     // ---------------------------------------------------------------------
+
+    private fun controlsVisible() = controls.visibility == View.VISIBLE
+
+    /** Shows the controls; on TV the focus goes to [focus] (play button by default). */
+    private fun showControls(focus: View? = null) {
+        if (panel.visibility == View.VISIBLE || message.visibility == View.VISIBLE) return
+        if (!controlsVisible()) {
+            controls.alpha = 0f
+            controls.visibility = View.VISIBLE
+            controls.animate().alpha(1f).setDuration(150).start()
+        }
+        updateProgress()
+        if (isTv && (currentFocus == null || !isInside(currentFocus, controls))) (focus ?: btnPlay).requestFocus()
+        scheduleHide()
+    }
+
+    private fun hideControls() {
+        main.removeCallbacks(hideControlsTask)
+        if (!controlsVisible()) return
+        if (isInside(currentFocus, controls)) findViewById<View>(R.id.root).requestFocus()
+        controls.animate().alpha(0f).setDuration(150).withEndAction { controls.visibility = View.GONE }.start()
+    }
+
+    /** Hide again after a while, unless paused or scrubbing. */
+    private fun scheduleHide() {
+        main.removeCallbacks(hideControlsTask)
+        if (player.isPlaying && !scrubbing) main.postDelayed(hideControlsTask, HIDE_AFTER_MS)
+    }
+
+    private fun isInside(v: View?, parent: View): Boolean {
+        var p: View? = v
+        while (p != null) {
+            if (p === parent) return true
+            p = p.parent as? View
+        }
+        return false
+    }
+
+    private fun togglePlay() {
+        if (page == null) return
+        if (player.isPlaying) player.pause() else player.play()
+        if (!controlsVisible()) showControls() else scheduleHide()
+    }
+
+    private fun updatePlayButtons() {
+        val playing = player.playWhenReady && player.playbackState != Player.STATE_ENDED
+        val icon = if (playing) R.drawable.ic_pause else R.drawable.ic_play
+        btnPlay.setCompoundDrawablesRelativeWithIntrinsicBounds(icon, 0, 0, 0)
+        btnPlay.text = if (playing) "暫停" else "播放"
+        centerPlay.setImageResource(icon)
+        if (playing) scheduleHide() else main.removeCallbacks(hideControlsTask)
+    }
+
+    private fun updateProgress() {
+        if (!::player.isInitialized) return
+        val dur = player.duration.takeIf { it != C.TIME_UNSET && it > 0 } ?: 0L
+        val pos = player.currentPosition
+        if (controlsVisible() && !scrubbing) {
+            timeBar.setDuration(dur)
+            timeBar.setPosition(pos)
+            timeBar.setBufferedPosition(player.bufferedPosition)
+            positionView.text = formatTime(pos)
+            durationView.text = if (dur > 0) formatTime(dur) else "--:--"
+        }
+        updateNextUp(pos, dur)
+    }
+
+    /** "下一集 · N 秒後播放" during the last seconds of an episode. */
+    private fun updateNextUp(pos: Long, dur: Long) {
+        val p = page
+        val left = dur - pos
+        val show = p?.nextUrl != null && !nextUpCancelled && dur > 60_000 && left in 1..NEXT_UP_MS &&
+            player.isPlaying && panel.visibility != View.VISIBLE
+        if (show) {
+            val name = p!!.episodes.firstOrNull { it.url == p.nextUrl }?.name ?: "下一集"
+            nextUpTitle.text = "下一集：$name"
+            nextUpCount.text = "${(left + 999) / 1000} 秒後播放"
+            if (nextUp.visibility != View.VISIBLE) nextUp.visibility = View.VISIBLE
+        } else if (nextUp.visibility == View.VISIBLE && (left > NEXT_UP_MS || nextUpCancelled)) {
+            nextUp.visibility = View.GONE
+        }
+    }
+
+    private fun cancelNextUp() {
+        nextUpCancelled = true
+        nextUp.visibility = View.GONE
+    }
+
+    private fun updateSubtitle() {
+        val p = page ?: return
+        val line = lines.getOrNull(lineIndex) ?: return
+        subtitleView.text = listOf(p.episodeName, "${line.name}（共 ${lines.size} 條）")
+            .filter { it.isNotBlank() }.joinToString(" · ")
+    }
+
+    // ---------------------------------------------------------------------
+    // Seeking
+    // ---------------------------------------------------------------------
+
+    /** Remote: hold to seek faster (10 s steps, 30 s after ~1.5 s, 60 s after ~4 s). */
+    private fun seekBy(direction: Int, repeat: Int) {
+        if (repeat > 0 && repeat % 3 != 0) return
+        val step = when {
+            repeat > 40 -> 60_000L
+            repeat > 15 -> 30_000L
+            else -> 10_000L
+        }
+        seekMs(direction * step)
+    }
+
+    private fun seekMs(delta: Long) {
+        if (page == null || player.playbackState == Player.STATE_IDLE) return
+        val dur = player.duration.takeIf { it != C.TIME_UNSET && it > 0 }
+        var target = (player.currentPosition + delta).coerceAtLeast(0)
+        if (dur != null) target = target.coerceAtMost(dur - 1_000)
+        player.seekTo(target)
+        // One bubble for a burst of presses: "+30 秒  12:34".
+        seekDelta = if (seekBubble.visibility == View.VISIBLE && (seekDelta > 0) == (delta > 0)) seekDelta + delta else delta
+        val sign = if (seekDelta > 0) "+" else "−"
+        showBubble(
+            if (seekDelta > 0) R.drawable.ic_forward else R.drawable.ic_replay,
+            "$sign${abs(seekDelta) / 1000} 秒　${formatTime(target)}",
+            900,
+        )
+        if (controlsVisible()) updateProgress()
+    }
+
+    private fun showBubble(icon: Int, text: String, ms: Long) {
+        seekBubble.setCompoundDrawablesRelativeWithIntrinsicBounds(icon, 0, 0, 0)
+        seekBubble.text = text
+        seekBubble.visibility = View.VISIBLE
+        main.removeCallbacks(hideBubbleTask)
+        main.postDelayed(hideBubbleTask, ms)
+    }
+
+    // ---------------------------------------------------------------------
+    // Panel (lines, episodes, speed, options) and message card
+    // ---------------------------------------------------------------------
+
+    private data class PanelItem(val label: String, val selected: Boolean = false, val enabled: Boolean = true)
+
+    private fun showPanel(title: String, items: List<PanelItem>, onPick: (Int) -> Unit) {
+        hideControls()
+        panelTitle.text = title
+        panelList.adapter = object : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
+            override fun getItemCount() = items.size
+            override fun onCreateViewHolder(parent: ViewGroup, viewType: Int) = object : RecyclerView.ViewHolder(
+                LayoutInflater.from(parent.context).inflate(R.layout.item_panel, parent, false)
+            ) {}
+
+            override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
+                val it = items[position]
+                val v = holder.itemView as TextView
+                v.text = it.label
+                v.isSelected = it.selected
+                v.alpha = if (it.enabled) 1f else 0.45f
+                v.setCompoundDrawablesRelativeWithIntrinsicBounds(0, 0, if (it.selected) R.drawable.ic_check else 0, 0)
+                v.setOnClickListener {
+                    closePanel()
+                    onPick(position)
+                }
+            }
+        }
+        panel.visibility = View.VISIBLE
+        panel.translationX = panel.width.toFloat().coerceAtLeast(300f)
+        panel.animate().translationX(0f).setDuration(180).start()
+        val sel = items.indexOfFirst { it.selected }.coerceAtLeast(0)
+        panelList.scrollToPosition(sel)
+        if (isTv) panelList.post { panelList.findViewHolderForAdapterPosition(sel)?.itemView?.requestFocus() }
+    }
+
+    private fun closePanel() {
+        if (panel.visibility != View.VISIBLE) return
+        panel.visibility = View.GONE
+        findViewById<View>(R.id.root).requestFocus()
+    }
 
     private fun showOptions() {
         val p = page ?: return
-        val items = ArrayList<Pair<String, () -> Unit>>()
-        lines.getOrNull(lineIndex)?.let { cur -> items += "換線路（目前：${cur.name}）" to { chooseLine() } }
-        if (p.episodes.size > 1) {
-            items += "選集（目前：${p.episodeName.ifBlank { "—" }}）" to { chooseEpisode() }
-        }
-        p.nextUrl?.let { items += "下一集" to { load(it) } }
-        p.prevUrl?.let { items += "上一集" to { load(it) } }
-        items += "從頭播放" to { player.seekTo(0); player.play() }
-        items += "用網頁播放" to { webPlayback() }
-        showDialog(
-            AlertDialog.Builder(this)
-                .setTitle(p.displayTitle)
-                .setItems(items.map { it.first }.toTypedArray()) { _, i -> items[i].second() }
-        )
+        val actions = ArrayList<Pair<String, () -> Unit>>()
+        lines.getOrNull(lineIndex)?.let { actions += "換線路（目前 ${it.name}）" to { chooseLine() } }
+        if (p.episodes.size > 1) actions += "選集（目前 ${p.episodeName.ifBlank { "—" }}）" to { chooseEpisode() }
+        p.nextUrl?.let { actions += "下一集" to { playNext() } }
+        p.prevUrl?.let { actions += "上一集" to { playPrevious() } }
+        actions += "播放速度（${speedLabel(speed)}）" to { chooseSpeed() }
+        actions += "從頭播放" to { player.seekTo(0); player.play() }
+        actions += "用網頁播放" to { webPlayback() }
+        showPanel(p.displayTitle, actions.map { PanelItem(it.first) }) { actions[it].second() }
     }
 
     private fun chooseLine() {
-        val names = lines.map { if (it.supported) it.name else "${it.name}（不支援）" }.toTypedArray()
-        showDialog(
-            AlertDialog.Builder(this)
-                .setTitle("換線路")
-                .setSingleChoiceItems(names, lineIndex) { d, i ->
-                    d.dismiss()
-                    if (!lines[i].supported) {
-                        toast("${lines[i].name} 目前不支援")
-                        return@setSingleChoiceItems
-                    }
-                    store.savePreferredSid(page?.vodId, lines[i].sid)
-                    autoSwitches = MAX_AUTO_SWITCH // the user chose: no automatic switching away
-                    val pos = player.currentPosition.takeIf { player.playbackState != Player.STATE_IDLE } ?: 0L
-                    playLine(i, pos)
-                }
-        )
+        if (lines.isEmpty()) return
+        val items = lines.mapIndexed { i, l ->
+            PanelItem(if (l.supported) l.name else "${l.name}（不支援）", selected = i == lineIndex, enabled = l.supported)
+        }
+        showPanel("換線路", items) { i ->
+            if (!lines[i].supported || i == lineIndex) return@showPanel
+            store.savePreferredSid(page?.vodId, lines[i].sid)
+            autoSwitches = MAX_AUTO_SWITCH // the user chose: no automatic switching away
+            hideMessage()
+            val pos = player.currentPosition.takeIf { player.playbackState != Player.STATE_IDLE } ?: 0L
+            playLine(i, pos)
+        }
     }
 
     private fun chooseEpisode() {
         val p = page ?: return
-        val names = p.episodes.map { it.name }.toTypedArray()
-        showDialog(
-            AlertDialog.Builder(this)
-                .setTitle("選集")
-                .setSingleChoiceItems(names, p.episodes.indexOfFirst { it.active }) { d, i ->
-                    d.dismiss()
-                    if (!p.episodes[i].active) load(p.episodes[i].url)
-                }
-        )
+        showPanel("選集", p.episodes.map { PanelItem(it.name, selected = it.active) }) { i ->
+            if (!p.episodes[i].active) load(p.episodes[i].url)
+        }
     }
 
-    private fun showDialog(builder: AlertDialog.Builder) {
-        dialog?.dismiss()
-        dialog = builder.create().also { it.show() }
+    private fun speedLabel(s: Float) = if (s == 1f) "1.0x" else "${s}x"
+
+    private fun chooseSpeed() {
+        showPanel("播放速度", SPEEDS.map { PanelItem(if (it == 1f) "正常（1.0x）" else speedLabel(it), selected = it == speed) }) { i ->
+            speed = SPEEDS[i]
+            player.setPlaybackSpeed(speed)
+            btnSpeed.text = speedLabel(speed)
+            showBubble(R.drawable.ic_speed, "播放速度 ${speedLabel(speed)}", 1200)
+        }
+    }
+
+    private fun showMessage(title: String, text: String, buttons: List<Pair<String, () -> Unit>>) {
+        hideControls()
+        closePanel()
+        findViewById<TextView>(R.id.messageTitle).text = title
+        findViewById<TextView>(R.id.messageText).text = text
+        val row = findViewById<LinearLayout>(R.id.messageButtons)
+        row.removeAllViews()
+        buttons.forEach { (label, action) ->
+            val b = LayoutInflater.from(this).inflate(R.layout.item_player_chip, row, false) as TextView
+            b.text = label
+            b.setOnClickListener {
+                hideMessage()
+                action()
+            }
+            row.addView(b)
+        }
+        message.visibility = View.VISIBLE
+        row.getChildAt(0)?.requestFocus()
+    }
+
+    private fun hideMessage() {
+        message.visibility = View.GONE
+    }
+
+    private fun showLoading(text: String) {
+        loadingText.text = text
+        loading.visibility = View.VISIBLE
+    }
+
+    private fun hideLoading() {
+        loading.visibility = View.GONE
     }
 
     // ---------------------------------------------------------------------
@@ -434,48 +770,39 @@ class PlayerActivity : AppCompatActivity() {
     // ---------------------------------------------------------------------
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        val code = event.keyCode
         val down = event.action == KeyEvent.ACTION_DOWN
         val up = event.action == KeyEvent.ACTION_UP
-        when (event.keyCode) {
+        val back = code == KeyEvent.KEYCODE_BACK || code == KeyEvent.KEYCODE_ESCAPE
+
+        // Panel and message card: normal focus navigation; Back closes the panel.
+        if (panel.visibility == View.VISIBLE) {
+            if (back) {
+                if (up) closePanel()
+                return true
+            }
+            return super.dispatchKeyEvent(event)
+        }
+        if (message.visibility == View.VISIBLE) {
+            if (back) {
+                if (up) finish()
+                return true
+            }
+            return super.dispatchKeyEvent(event)
+        }
+
+        when (code) {
             KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_ESCAPE -> {
-                if (up && !event.isCanceled) {
-                    if (isTv && playerView.isControllerFullyVisible && page != null) playerView.hideController()
-                    else finish()
+                if (up && !event.isCanceled) when {
+                    nextUp.visibility == View.VISIBLE && !controlsVisible() -> cancelNextUp()
+                    controlsVisible() -> hideControls()
+                    else -> finish()
                 }
                 return true
             }
 
             KeyEvent.KEYCODE_MENU, KeyEvent.KEYCODE_SETTINGS, KeyEvent.KEYCODE_INFO -> {
                 if (up) showOptions()
-                return true
-            }
-
-            KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER,
-            KeyEvent.KEYCODE_BUTTON_A -> {
-                if (down && event.repeatCount == 0) {
-                    centerDown = true
-                    centerLong = false
-                    main.postDelayed(centerLongPress, 650)
-                } else if (up) {
-                    centerDown = false
-                    main.removeCallbacks(centerLongPress)
-                    if (!centerLong) togglePlay()
-                }
-                return true
-            }
-
-            KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT -> {
-                if (down) seekBy(if (event.keyCode == KeyEvent.KEYCODE_DPAD_LEFT) -1 else 1, event.repeatCount)
-                return true
-            }
-
-            KeyEvent.KEYCODE_DPAD_UP -> {
-                if (down && event.repeatCount == 0) showOptions()
-                return true
-            }
-
-            KeyEvent.KEYCODE_DPAD_DOWN -> {
-                if (down && event.repeatCount == 0) playerView.showController()
                 return true
             }
 
@@ -505,71 +832,60 @@ class PlayerActivity : AppCompatActivity() {
             }
 
             KeyEvent.KEYCODE_MEDIA_NEXT, KeyEvent.KEYCODE_CHANNEL_UP -> {
-                if (down && event.repeatCount == 0) page?.nextUrl?.let { load(it) } ?: toast("已經是最後一集")
+                if (down && event.repeatCount == 0) {
+                    if (page?.nextUrl != null) playNext() else showBubble(R.drawable.ic_check, "已經是最後一集", 1500)
+                }
                 return true
             }
 
             KeyEvent.KEYCODE_MEDIA_PREVIOUS, KeyEvent.KEYCODE_CHANNEL_DOWN -> {
-                if (down && event.repeatCount == 0) page?.prevUrl?.let { load(it) }
+                if (down && event.repeatCount == 0) playPrevious()
                 return true
             }
         }
-        return super.dispatchKeyEvent(event)
-    }
 
-    private fun togglePlay() {
-        if (page == null) return
-        if (player.isPlaying) player.pause() else player.play()
-        playerView.showController()
-    }
+        val isCenter = code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER ||
+            code == KeyEvent.KEYCODE_NUMPAD_ENTER || code == KeyEvent.KEYCODE_BUTTON_A
+        val isDpad = isCenter || code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_DPAD_DOWN ||
+            code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT
+        if (!isDpad) return super.dispatchKeyEvent(event)
 
-    /** Hold to seek faster: 10 s steps, 30 s after ~1.5 s, 60 s after ~4 s. */
-    private fun seekBy(direction: Int, repeat: Int) {
-        if (repeat > 0 && repeat % 3 != 0) return
-        val step = when {
-            repeat > 40 -> 60_000L
-            repeat > 15 -> 30_000L
-            else -> 10_000L
+        // Controls shown: the remote moves between the buttons and the progress bar.
+        if (controlsVisible()) {
+            scheduleHide()
+            if (down && !isInside(currentFocus, controls)) {
+                btnPlay.requestFocus()
+                return true
+            }
+            return super.dispatchKeyEvent(event)
         }
-        seekMs(direction * step)
-    }
 
-    private fun seekMs(delta: Long) {
-        if (page == null || player.playbackState == Player.STATE_IDLE) return
-        val dur = player.duration.takeIf { it != C.TIME_UNSET && it > 0 }
-        var target = (player.currentPosition + delta).coerceAtLeast(0)
-        if (dur != null) target = target.coerceAtMost(dur - 1_000)
-        player.seekTo(target)
-        playerView.showController()
+        // Controls hidden: OK = pause / play, left / right = seek, up / down = controls.
+        if (isCenter) {
+            if (down && event.repeatCount == 0) {
+                centerDown = true
+                centerLong = false
+                main.postDelayed(centerLongPress, 650)
+            } else if (up) {
+                centerDown = false
+                main.removeCallbacks(centerLongPress)
+                if (!centerLong) {
+                    if (nextUp.visibility == View.VISIBLE) playNext() else togglePlay()
+                }
+            }
+            return true
+        }
+        if (down) when (code) {
+            KeyEvent.KEYCODE_DPAD_LEFT -> seekBy(-1, event.repeatCount)
+            KeyEvent.KEYCODE_DPAD_RIGHT -> seekBy(1, event.repeatCount)
+            else -> if (event.repeatCount == 0) showControls()
+        }
+        return true
     }
+}
 
-    // ---------------------------------------------------------------------
-    // UI helpers
-    // ---------------------------------------------------------------------
-
-    private fun updateSubtitle() {
-        val line = lines.getOrNull(lineIndex) ?: return
-        val hint = if (isTv) "　↑ 線路／選集　← → 快退快進　OK 暫停" else ""
-        subtitleView.text = "${line.name}／共 ${lines.size} 條$hint"
-    }
-
-    private fun showLoading(text: String) {
-        loadingText.text = text
-        loading.visibility = View.VISIBLE
-        topBar.visibility = View.VISIBLE
-    }
-
-    private fun hideLoading() {
-        loading.visibility = View.GONE
-    }
-
-    private fun fmt(ms: Long): String {
-        val s = ms / 1000
-        return if (s >= 3600) String.format("%d:%02d:%02d", s / 3600, s % 3600 / 60, s % 60)
-        else String.format("%02d:%02d", s / 60, s % 60)
-    }
-
-    private fun toast(msg: String) {
-        Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
-    }
+fun formatTime(ms: Long): String {
+    val s = (ms / 1000).coerceAtLeast(0)
+    return if (s >= 3600) String.format("%d:%02d:%02d", s / 3600, s % 3600 / 60, s % 60)
+    else String.format("%02d:%02d", s / 60, s % 60)
 }
