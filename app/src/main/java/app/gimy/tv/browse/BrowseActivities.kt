@@ -1,7 +1,6 @@
 package app.gimy.tv.browse
 
 import android.annotation.SuppressLint
-import android.app.AlertDialog
 import android.app.UiModeManager
 import android.content.ActivityNotFoundException
 import android.content.Context
@@ -43,6 +42,7 @@ import app.gimy.tv.GimyApplication
 import app.gimy.tv.MainActivity
 import app.gimy.tv.R
 import app.gimy.tv.UpdateManager
+import app.gimy.tv.ui.OptionSheet
 import org.json.JSONObject
 import org.json.JSONTokener
 
@@ -356,20 +356,18 @@ class BrowseActivity : BaseBrowseActivity() {
     }
 
     private fun showOptions() {
-        val items = ArrayList<Pair<String, () -> Unit>>()
-        items += "🌐  網頁版" to { startActivity(Intent(this, MainActivity::class.java)) }
-        if (!isTv) items += "🎨  外觀（${themeName()}）" to { chooseTheme() }
-        items += "⬆  檢查更新（v${updater.currentVersion}）" to { updater.checkNow() }
-        items += "❓  操作說明" to { showHelp() }
-        items += "↩  改用網頁版介面" to {
+        val o = ArrayList<OptionSheet.Option>()
+        o += OptionSheet.Option("網頁版", R.drawable.ic_web) { startActivity(Intent(this, MainActivity::class.java)) }
+        if (!isTv) o += OptionSheet.Option("外觀", R.drawable.ic_palette, detail = themeName()) { chooseTheme() }
+        o += OptionSheet.Option("檢查更新", R.drawable.ic_update, detail = "v${updater.currentVersion}") { updater.checkNow() }
+        o += OptionSheet.Option("操作說明", R.drawable.ic_help) { showHelp() }
+        o += OptionSheet.Option("改用網頁版介面", R.drawable.ic_swap) {
             getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(PREF_NATIVE, false).apply()
             startActivity(Intent(this, MainActivity::class.java))
             finish()
         }
-        items += "✖  離開" to { finish() }
-        AlertDialog.Builder(this)
-            .setItems(items.map { it.first }.toTypedArray()) { _, i -> items[i].second() }
-            .show()
+        o += OptionSheet.Option("離開", R.drawable.ic_exit) { finish() }
+        OptionSheet.show(this, title = null, options = o)
     }
 
     private val themes = listOf("system" to "跟隨系統", "light" to "淺色", "dark" to "深色")
@@ -381,15 +379,13 @@ class BrowseActivity : BaseBrowseActivity() {
 
     private fun chooseTheme() {
         val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
-        val cur = themes.indexOfFirst { it.first == prefs.getString(GimyApplication.PREF_THEME, "system") }
-        AlertDialog.Builder(this)
-            .setTitle("外觀")
-            .setSingleChoiceItems(themes.map { it.second }.toTypedArray(), cur) { d, i ->
-                d.dismiss()
-                prefs.edit().putString(GimyApplication.PREF_THEME, themes[i].first).apply()
+        val cur = prefs.getString(GimyApplication.PREF_THEME, "system")
+        OptionSheet.show(this, "外觀", options = themes.map { (key, name) ->
+            OptionSheet.Option(name, selected = key == cur) {
+                prefs.edit().putString(GimyApplication.PREF_THEME, key).apply()
                 GimyApplication.applyTheme(this) // recreates the screens in the new theme
             }
-            .show()
+        })
     }
 
     private fun showHelp() {
@@ -401,15 +397,16 @@ class BrowseActivity : BaseBrowseActivity() {
             • 影片頁按「播放」或任一集直接播放，會記住看到哪裡
 
             播放時
-            • 左 / 右：快退 / 快進（按住加速），確認鍵：暫停 / 播放
-            • 上：換線路、選集；長按確認鍵：選單；返回鍵：離開
+            • 確認鍵：暫停 / 播放；左 / 右：快退 / 快進（按住加速）
+            • 上 / 下：顯示控制列（選集、線路、速度…）
+            • 長按確認鍵或選單鍵：選項；返回鍵：收起控制列 / 離開
         """.trimIndent() else """
             • 下方：首頁、分類、排行、紀錄
             • 右上角：搜尋，以及「⋮」選單（網頁版、外觀、檢查更新）
             • 點海報打開影片介紹，按「播放」或任一集直接播放
             • 分類頁上方的按鈕可以篩選
         """.trimIndent()
-        AlertDialog.Builder(this).setTitle("操作說明").setMessage(text).setPositiveButton("知道了", null).show()
+        OptionSheet.message(this, "操作說明", text)
     }
 }
 

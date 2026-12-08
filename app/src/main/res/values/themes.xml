@@ -87,4 +87,24 @@
         <item name="android:focusable">true</item>
         <item name="android:clickable">true</item>
     </style>
+
+    <!-- Option sheets (OptionSheet): no frame, dimmed background. -->
+    <style name="SheetDialog" parent="Theme.AppCompat.DayNight.Dialog">
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowIsFloating">false</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="windowNoTitle">true</item>
+        <item name="android:backgroundDimEnabled">true</item>
+        <item name="android:backgroundDimAmount">0.5</item>
+    </style>
+
+    <style name="SheetAnimBottom">
+        <item name="android:windowEnterAnimation">@anim/sheet_in_bottom</item>
+        <item name="android:windowExitAnimation">@anim/sheet_out_bottom</item>
+    </style>
+
+    <style name="SheetAnimSide">
+        <item name="android:windowEnterAnimation">@anim/sheet_in_side</item>
+        <item name="android:windowExitAnimation">@anim/sheet_out_side</item>
+    </style>
 </resources>

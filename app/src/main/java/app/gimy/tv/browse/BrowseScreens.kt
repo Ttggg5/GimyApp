@@ -1,6 +1,5 @@
 package app.gimy.tv.browse
 
-import android.app.AlertDialog
 import android.graphics.Rect
 import android.os.Bundle
 import android.os.Handler
@@ -28,6 +27,7 @@ import app.gimy.tv.AppUa
 import app.gimy.tv.GimyApplication
 import app.gimy.tv.R
 import app.gimy.tv.player.PlaybackStore
+import app.gimy.tv.ui.OptionSheet
 import coil.load
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
@@ -458,14 +458,9 @@ open class GridFragment : ListFragment() {
     }
 
     private fun chooseFilter(row: FilterRow) {
-        val names = row.options.map { it.name }.toTypedArray()
-        AlertDialog.Builder(requireContext())
-            .setTitle(row.label)
-            .setSingleChoiceItems(names, row.options.indexOfFirst { it.active }) { d, i ->
-                d.dismiss()
-                load(row.options[i].url)
-            }
-            .show()
+        OptionSheet.show(requireContext(), row.label, options = row.options.map { opt ->
+            OptionSheet.Option(opt.name, selected = opt.active) { load(opt.url) }
+        })
     }
 }
 
@@ -636,13 +631,15 @@ class HistoryFragment : ListFragment() {
     private fun confirmRemove(card: Card) {
         val store = PlaybackStore(requireContext())
         val entry = store.history().firstOrNull { it.episodeUrl == card.url } ?: return
-        AlertDialog.Builder(requireContext())
-            .setMessage("從觀看紀錄移除「${card.title}」？")
-            .setPositiveButton("移除") { _, _ ->
-                store.removeHistory(entry.vodId)
-                refresh()
-            }
-            .setNegativeButton("取消", null)
-            .show()
+        OptionSheet.show(
+            requireContext(), "移除觀看紀錄", "從觀看紀錄移除「${card.title}」？",
+            listOf(
+                OptionSheet.Option("移除", R.drawable.ic_delete) {
+                    store.removeHistory(entry.vodId)
+                    refresh()
+                },
+                OptionSheet.Option("取消", R.drawable.ic_close),
+            ),
+        )
     }
 }

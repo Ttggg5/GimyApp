@@ -16,6 +16,7 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.core.content.FileProvider
 import androidx.core.content.pm.PackageInfoCompat
+import app.gimy.tv.ui.OptionSheet
 import org.json.JSONObject
 import java.io.File
 import java.net.HttpURLConnection
@@ -158,18 +159,17 @@ class UpdateManager(private val activity: Activity) {
         if (!manual && prefs.getString(PREF_SKIP_VERSION, null) == r.version) return
 
         val notes = r.notes.take(1200).ifBlank { "（沒有更新說明）" }
-        val size = if (r.apkSize > 0) "　大小：%.1f MB".format(r.apkSize / 1048576.0) else ""
-        val b = AlertDialog.Builder(activity)
-            .setTitle("有新版本 v${r.version}")
-            .setMessage("目前版本：v$currentVersion$size\n\n$notes")
-            .setPositiveButton("立即更新") { _, _ -> startUpdate(r) }
-            .setNegativeButton("稍後", null)
+        val size = if (r.apkSize > 0) "　大小 %.1f MB".format(r.apkSize / 1048576.0) else ""
+        val options = arrayListOf(
+            OptionSheet.Option("立即更新", R.drawable.ic_update) { startUpdate(r) },
+            OptionSheet.Option("稍後", R.drawable.ic_close),
+        )
         if (!manual) {
-            b.setNeutralButton("略過此版本") { _, _ ->
+            options += OptionSheet.Option("略過此版本", R.drawable.ic_arrow_forward) {
                 prefs.edit().putString(PREF_SKIP_VERSION, r.version).apply()
             }
         }
-        b.show().getButton(AlertDialog.BUTTON_POSITIVE)?.requestFocus()
+        OptionSheet.show(activity, "有新版本 v${r.version}", "目前 v$currentVersion$size\n\n$notes", options, forceDark)
     }
 
     private fun canInstallPackages(): Boolean =
@@ -180,26 +180,29 @@ class UpdateManager(private val activity: Activity) {
             download(r)
             return
         }
-        AlertDialog.Builder(activity)
-            .setTitle("需要安裝權限")
-            .setMessage("請允許「${activity.getString(R.string.app_name)}」安裝不明應用程式，然後返回這裡，更新會自動繼續。")
-            .setPositiveButton("前往設定") { _, _ ->
-                pendingInstall = r
-                try {
-                    activity.startActivity(
-                        Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${activity.packageName}"))
-                    )
-                } catch (e: ActivityNotFoundException) {
-                    // Some TV builds do not have this screen.
-                    pendingInstall = null
-                    message(
-                        "請手動開啟權限",
-                        "請到「設定 → 應用程式 → 安全性與限制 → 不明來源」允許「${activity.getString(R.string.app_name)}」，然後再從選單檢查更新。"
-                    )
-                }
-            }
-            .setNegativeButton("取消", null)
-            .show()
+        OptionSheet.show(
+            activity, "需要安裝權限",
+            "請允許「${activity.getString(R.string.app_name)}」安裝不明應用程式，然後返回這裡，更新會自動繼續。",
+            listOf(
+                OptionSheet.Option("前往設定", R.drawable.ic_arrow_forward) {
+                    pendingInstall = r
+                    try {
+                        activity.startActivity(
+                            Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${activity.packageName}"))
+                        )
+                    } catch (e: ActivityNotFoundException) {
+                        // Some TV builds do not have this screen.
+                        pendingInstall = null
+                        message(
+                            "請手動開啟權限",
+                            "請到「設定 → 應用程式 → 安全性與限制 → 不明來源」允許「${activity.getString(R.string.app_name)}」，然後再從選單檢查更新。"
+                        )
+                    }
+                },
+                OptionSheet.Option("取消", R.drawable.ic_close),
+            ),
+            forceDark,
+        )
     }
 
     private fun updateDir(): File {
@@ -340,8 +343,11 @@ class UpdateManager(private val activity: Activity) {
 
     private fun message(title: String, msg: String) {
         if (activity.isFinishing) return
-        AlertDialog.Builder(activity).setTitle(title).setMessage(msg).setPositiveButton("確定", null).show()
+        OptionSheet.message(activity, title, msg, forceDark)
     }
+
+    /** The web view screen is always dark; the native screens follow the app theme. */
+    private val forceDark: Boolean get() = activity is MainActivity
 
     private fun toast(msg: String) {
         Toast.makeText(activity, msg, Toast.LENGTH_SHORT).show()

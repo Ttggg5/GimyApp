@@ -32,4 +32,5 @@
     <color name="scrim_start">#66FFFFFF</color>
     <color name="scrim_center">#E6FFFFFF</color>
     <color name="scrim_end">#FFFFFFFF</color>
+    <color name="sheet_bg">#FFFFFF</color>
 </resources>

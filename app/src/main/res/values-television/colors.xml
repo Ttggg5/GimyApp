@@ -23,4 +23,5 @@
     <color name="scrim_start">#000F0F0F</color>
     <color name="scrim_center">#B30F0F0F</color>
     <color name="scrim_end">#FF0F0F0F</color>
+    <color name="sheet_bg">#1E1E1F</color>
 </resources>

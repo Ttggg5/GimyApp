@@ -25,6 +25,7 @@ import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
+import android.view.LayoutInflater
 import android.view.ViewGroup
 import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
@@ -41,6 +42,7 @@ import android.widget.Button
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.ImageButton
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.ScrollView
@@ -57,6 +59,7 @@ import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import app.gimy.tv.browse.BrowseActivity
+import app.gimy.tv.ui.OptionSheet
 import app.gimy.tv.browse.DetailActivity
 import app.gimy.tv.player.GmtvParser
 import app.gimy.tv.player.PlayerActivity
@@ -134,9 +137,10 @@ class MainActivity : AppCompatActivity() {
     private var lastBackPress = 0L
     private var lastVideoReport = 0L
     private var lastVideoPaused = true
-    private var cursorModeButton: Button? = null
-    private var playerModeButton: Button? = null
-    private var nativePlayerButton: Button? = null
+    private var cursorModeButton: View? = null
+    private var playerModeButton: View? = null
+    private var nativePlayerButton: View? = null
+    private var textZoomRow: View? = null
 
     /** Page shown in the WebView, readable from WebView background threads. */
     @Volatile private var currentPageUrl: String? = null
@@ -527,7 +531,7 @@ class MainActivity : AppCompatActivity() {
         val on = !nativePlayerEnabled()
         prefs.edit().putBoolean(PREF_NATIVE_PLAYER, on).apply()
         webPlaybackUrls.clear()
-        nativePlayerButton?.text = nativePlayerLabel()
+        setMenuDetail(nativePlayerButton, if (on) "開" else "關")
         if (on) {
             // Back to the native home screen.
             startActivity(Intent(this, BrowseActivity::class.java))
@@ -898,7 +902,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun setPlayerChrome(on: Boolean) {
-        playerModeButton?.text = if (on) "⛶  離開全螢幕" else "⛶  全螢幕播放"
+        setMenuLabel(playerModeButton, if (on) "離開全螢幕" else "全螢幕播放")
         if (customView == null) applyImmersive(on)
         swipe.isEnabled = !on && !isTv
         if (!isTv) {
@@ -924,7 +928,7 @@ class MainActivity : AppCompatActivity() {
     private fun setCursorMode(on: Boolean) {
         cursorMode = on
         cursorView.visibility = if (on) View.VISIBLE else View.GONE
-        cursorModeButton?.text = if (on) "🖱  關閉游標模式" else "🖱  游標模式"
+        setMenuDetail(cursorModeButton, if (on) "開" else "關")
         if (on) {
             cursorView.post {
                 cursorView.centerIfUnset()
@@ -1000,36 +1004,70 @@ class MainActivity : AppCompatActivity() {
     // Menu
     // ---------------------------------------------------------------------
 
+    /** Rows of the menu use the app's option style, always dark here. */
+    private val menuContext by lazy {
+        androidx.appcompat.view.ContextThemeWrapper(this, R.style.SheetDialog).apply {
+            applyOverrideConfiguration(android.content.res.Configuration().apply {
+                uiMode = (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK.inv()) or
+                    android.content.res.Configuration.UI_MODE_NIGHT_YES
+            })
+        }
+    }
+
     private fun buildMenu() {
-        fun item(label: String, action: () -> Unit): Button {
-            val b = Button(this, null, 0, R.style.MenuButton)
-            b.text = label
-            b.setOnClickListener {
+        findViewById<TextView>(R.id.menuBrand).text = BrowseActivity.brandText(this)
+        val inflater = LayoutInflater.from(menuContext)
+        fun item(icon: Int, label: String, detail: String? = null, action: () -> Unit): View {
+            val row = inflater.inflate(R.layout.item_sheet_option, menuList, false)
+            row.findViewById<ImageView>(R.id.optionIcon).setImageResource(icon)
+            row.findViewById<TextView>(R.id.optionLabel).text = label
+            setMenuDetail(row, detail)
+            row.setOnClickListener {
                 closeMenu()
                 action()
             }
-            menuList.addView(
-                b,
-                LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-                    .apply { bottomMargin = (4 * resources.displayMetrics.density).toInt() }
-            )
-            return b
+            menuList.addView(row)
+            return row
         }
-        item("🏠  首頁") { webView.loadUrl(HOME_URL) }
-        item("🔍  搜尋") { showSearch() }
-        item("⬅  上一頁") { if (webView.canGoBack()) webView.goBack() }
-        item("➡  下一頁") { if (webView.canGoForward()) webView.goForward() }
-        item("🔄  重新整理") { webView.reload() }
-        playerModeButton = item("⛶  全螢幕播放") {
+        fun divider() {
+            val d = View(this)
+            d.setBackgroundColor(0x1FFFFFFF)
+            val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (1 * resources.displayMetrics.density).toInt().coerceAtLeast(1))
+            lp.setMargins((14 * resources.displayMetrics.density).toInt(), (6 * resources.displayMetrics.density).toInt(),
+                (14 * resources.displayMetrics.density).toInt(), (6 * resources.displayMetrics.density).toInt())
+            menuList.addView(d, lp)
+        }
+        // Navigation
+        item(R.drawable.ic_home, "首頁") { webView.loadUrl(HOME_URL) }
+        item(R.drawable.ic_search, "搜尋") { showSearch() }
+        item(R.drawable.ic_back, "上一頁") { if (webView.canGoBack()) webView.goBack() }
+        item(R.drawable.ic_arrow_forward, "下一頁") { if (webView.canGoForward()) webView.goForward() }
+        item(R.drawable.ic_refresh, "重新整理") { webView.reload() }
+        divider()
+        // Playback
+        playerModeButton = item(R.drawable.ic_fullscreen, "全螢幕播放") {
             if (playerMode) exitPlayerMode() else if (!openNativeFromPage()) enterPlayerMode(play = true)
         }
-        item("⏭  下一集") { nextEpisode() }
-        cursorModeButton = item("🖱  游標模式") { setCursorMode(!cursorMode) }
-        nativePlayerButton = item(nativePlayerLabel()) { toggleNativePlayer() }
-        item("🔠  字體大小") { cycleTextZoom() }
-        item("❓  操作說明") { showHelp() }
-        item("⬆  檢查更新（v${updater.currentVersion}）") { updater.checkNow() }
-        item("✖  離開") { finish() }
+        item(R.drawable.ic_skip_next, "下一集") { nextEpisode() }
+        cursorModeButton = item(R.drawable.ic_mouse, "游標模式", "關") { setCursorMode(!cursorMode) }
+        divider()
+        // Settings
+        nativePlayerButton = item(R.drawable.ic_apps, "原生介面", if (nativePlayerEnabled()) "開" else "關") { toggleNativePlayer() }
+        textZoomRow = item(R.drawable.ic_text_size, "字體大小", "${webView.settings.textZoom}%") { cycleTextZoom() }
+        item(R.drawable.ic_help, "操作說明") { showHelp() }
+        item(R.drawable.ic_update, "檢查更新", "v${updater.currentVersion}") { updater.checkNow() }
+        item(R.drawable.ic_exit, "離開") { finish() }
+    }
+
+    private fun setMenuDetail(row: View?, detail: String?) {
+        row?.findViewById<TextView>(R.id.optionDetail)?.apply {
+            text = detail
+            visibility = if (detail.isNullOrBlank()) View.GONE else View.VISIBLE
+        }
+    }
+
+    private fun setMenuLabel(row: View?, label: String) {
+        row?.findViewById<TextView>(R.id.optionLabel)?.text = label
     }
 
     private fun openMenu() {
@@ -1038,7 +1076,7 @@ class MainActivity : AppCompatActivity() {
         menuPanel.bringToFront()
         menuPanel.translationX = -menuPanel.width.toFloat().coerceAtLeast(300f)
         menuPanel.animate().translationX(0f).setDuration(160).start()
-        menuList.getChildAt(1)?.requestFocus()
+        (0 until menuList.childCount).map { menuList.getChildAt(it) }.firstOrNull { it.isFocusable }?.requestFocus()
     }
 
     private fun closeMenu() {
@@ -1052,6 +1090,7 @@ class MainActivity : AppCompatActivity() {
         val next = TEXT_ZOOMS[(idx + 1).mod(TEXT_ZOOMS.size)]
         webView.settings.textZoom = next
         prefs.edit().putInt(PREF_TEXT_ZOOM, next).apply()
+        setMenuDetail(textZoomRow, "$next%")
         toast("字體大小 $next%")
     }
 
@@ -1189,11 +1228,7 @@ class MainActivity : AppCompatActivity() {
             • 返回鍵：離開全螢幕 / 回上一頁
             """.trimIndent()
         }
-        AlertDialog.Builder(this)
-            .setTitle("操作說明")
-            .setMessage(text)
-            .setPositiveButton("知道了", null)
-            .show()
+        OptionSheet.message(this, "操作說明", text, forceDark = true)
     }
 
     private fun toast(msg: String) {
