@@ -410,6 +410,8 @@ class BrowseActivity : BaseBrowseActivity() {
             getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(AdFilter.PREF, !adsOn).apply()
             Toast.makeText(this, if (!adsOn) "過濾影片廣告：開（優先選無廣告線路、跳過插入的廣告）" else "過濾影片廣告：關", Toast.LENGTH_SHORT).show()
         }
+        val boost = app.gimy.tv.player.VolumeBoost.savedDb(this)
+        o += OptionSheet.Option("影片音量增強", R.drawable.ic_volume_up, detail = app.gimy.tv.player.VolumeBoost.label(boost)) { chooseVolumeBoost() }
         if (isTv) {
             val addr = app.gimy.tv.cast.CastServer.localAddresses().firstOrNull()
             val port = (application as GimyApplication).castServer?.port ?: app.gimy.tv.cast.CastServer.DEFAULT_PORT
@@ -427,6 +429,18 @@ class BrowseActivity : BaseBrowseActivity() {
         o += OptionSheet.Option("操作說明", R.drawable.ic_help) { showHelp() }
         o += OptionSheet.Option("離開", R.drawable.ic_exit) { finish() }
         OptionSheet.show(this, title = null, options = o)
+    }
+
+    private fun chooseVolumeBoost() {
+        val cur = app.gimy.tv.player.VolumeBoost.savedDb(this)
+        OptionSheet.show(
+            this, "影片音量增強", "影片聲音太小時調高（只影響 App 內的播放器，太大聲的地方會自動壓住，不會破音）",
+            app.gimy.tv.player.VolumeBoost.LEVELS.map { db ->
+                OptionSheet.Option(app.gimy.tv.player.VolumeBoost.label(db), selected = db == cur) {
+                    app.gimy.tv.player.VolumeBoost.save(this, db)
+                }
+            },
+        )
     }
 
     /** The app opens in the web version from now on (the web menu switches back). */

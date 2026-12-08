@@ -141,6 +141,7 @@ class PlayerActivity : AppCompatActivity(), RemotePlayer {
     private var currentStream: String? = null
     private var onlineOnly: String? = null // play this page online even if downloaded
     private var btnDownload: View? = null
+    private val volumeBoost = VolumeBoost()
     private val prefs by lazy { getSharedPreferences("gimy", MODE_PRIVATE) }
 
     /** "過濾影片廣告": prefer lines without ads and cut inserted ad segments. */
@@ -203,7 +204,21 @@ class PlayerActivity : AppCompatActivity(), RemotePlayer {
         }
         // Phones: downloaded episodes (and downloaded parts) come from the download cache.
         val dataSource = if (isTv) upstream else Downloads.playerDataSource(this, upstream)
-        player = ExoPlayer.Builder(this)
+        volumeBoost.gainDb = VolumeBoost.savedDb(this)
+        // Volume boost: our processor in the audio path (before speed change and output).
+        val renderers = object : androidx.media3.exoplayer.DefaultRenderersFactory(this) {
+            override fun buildAudioSink(
+                context: Context,
+                enableFloatOutput: Boolean,
+                enableAudioOutputPlaybackParams: Boolean,
+            ): androidx.media3.exoplayer.audio.AudioSink =
+                androidx.media3.exoplayer.audio.DefaultAudioSink.Builder(context)
+                    .setEnableFloatOutput(enableFloatOutput)
+                    .setEnableAudioOutputPlaybackParameters(enableAudioOutputPlaybackParams)
+                    .setAudioProcessors(arrayOf(volumeBoost))
+                    .build()
+        }
+        player = ExoPlayer.Builder(this, renderers)
             .setMediaSourceFactory(DefaultMediaSourceFactory(dataSource))
             .setSeekBackIncrementMs(10_000)
             .setSeekForwardIncrementMs(10_000)
@@ -303,6 +318,8 @@ class PlayerActivity : AppCompatActivity(), RemotePlayer {
         btnSpeed.setOnClickListener { chooseSpeed() }
         findViewById<View>(R.id.btnWeb).setOnClickListener { webPlayback() }
         btnDownload?.setOnClickListener { downloadCurrent() }
+        findViewById<View>(R.id.btnVolume).setOnClickListener { chooseVolume() }
+        updateVolumeLabel()
         findViewById<View>(R.id.nextUpPlay).setOnClickListener { playNext() }
         findViewById<View>(R.id.nextUpCancel).setOnClickListener { cancelNextUp() }
 
@@ -958,6 +975,7 @@ class PlayerActivity : AppCompatActivity(), RemotePlayer {
         p.nextUrl?.let { actions += "下一集" to { playNext() } }
         p.prevUrl?.let { actions += "上一集" to { playPrevious() } }
         actions += "播放速度（${speedLabel(speed)}）" to { chooseSpeed() }
+        actions += "音量增強（${VolumeBoost.label(volumeBoost.gainDb)}）" to { chooseVolume() }
         actions += "過濾影片廣告（${if (adFilterOn()) "開" else "關"}）" to { toggleAdFilter() }
         actions += "從頭播放" to { player.seekTo(0); player.play() }
         if (offline) actions += "改用線上播放" to { playOnline(player.currentPosition) }
@@ -1017,6 +1035,23 @@ class PlayerActivity : AppCompatActivity(), RemotePlayer {
             (btnSpeed as? TextView ?: findViewById(R.id.speedLabel))?.text = speedLabel(speed)
             showBubble(R.drawable.ic_speed, "播放速度 ${speedLabel(speed)}", 1200)
         }
+    }
+
+    /** "音量增強": off or +3 … +12 dB; applies at once and is remembered. */
+    private fun chooseVolume() {
+        val levels = VolumeBoost.LEVELS
+        showPanel("音量增強", levels.map { PanelItem(VolumeBoost.label(it), selected = it == volumeBoost.gainDb) }) { i ->
+            volumeBoost.gainDb = levels[i]
+            VolumeBoost.save(this, levels[i])
+            updateVolumeLabel()
+            showBubble(R.drawable.ic_volume_up, "音量增強：${VolumeBoost.label(levels[i])}", 1500)
+        }
+    }
+
+    private fun updateVolumeLabel() {
+        val db = volumeBoost.gainDb
+        (findViewById<View>(R.id.btnVolume) as? TextView ?: findViewById(R.id.volumeLabel))?.text =
+            if (db == 0) "音量" else "+$db dB"
     }
 
     private fun showMessage(title: String, text: String, buttons: List<Pair<String, () -> Unit>>) {

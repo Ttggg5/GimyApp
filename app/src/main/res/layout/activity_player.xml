@@ -133,6 +133,21 @@
             </LinearLayout>
 
             <LinearLayout
+                android:id="@+id/btnVolume"
+                style="@style/PlayerAction"
+                android:contentDescription="音量增強">
+
+                <ImageView
+                    style="@style/PlayerActionIcon"
+                    android:src="@drawable/ic_volume_up" />
+
+                <TextView
+                    android:id="@+id/volumeLabel"
+                    style="@style/PlayerActionLabel"
+                    android:text="音量" />
+            </LinearLayout>
+
+            <LinearLayout
                 android:id="@+id/btnWeb"
                 style="@style/PlayerAction"
                 android:contentDescription="用網頁播放">

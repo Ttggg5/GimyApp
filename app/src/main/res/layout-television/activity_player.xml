@@ -200,10 +200,17 @@
                         android:text="1.0x" />
 
                     <TextView
+                        android:id="@+id/btnVolume"
+                        style="@style/PlayerFlat"
+                        android:contentDescription="音量增強"
+                        android:drawableStart="@drawable/ic_volume_up"
+                        android:text="音量" />
+
+                    <TextView
                         android:id="@+id/btnWeb"
                         style="@style/PlayerFlat"
                         android:drawableStart="@drawable/ic_web"
-                        android:text="網頁播放" />
+                        android:text="網頁" />
 
             </LinearLayout>
         </LinearLayout>
