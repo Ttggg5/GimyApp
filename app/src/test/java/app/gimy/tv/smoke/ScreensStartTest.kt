@@ -56,6 +56,27 @@ class ScreensStartTest {
 
     @Test fun search() = start<SearchActivity>()
 
+    @Test fun remoteControl() = start<app.gimy.tv.cast.RemoteControlActivity>(
+        app.gimy.tv.cast.RemoteControlActivity.intent(ctx, app.gimy.tv.cast.CastDevice("客廳電視", "127.0.0.1", 1))
+    )
+
+    @Test @Config(qualifiers = "television") fun tvReceiverRunsWhileOpen() {
+        prefs.edit().putBoolean(BrowseActivity.PREF_NATIVE, true).commit()
+        val c = Robolectric.buildActivity(BrowseActivity::class.java).setup()
+        shadowOf(Looper.getMainLooper()).idle()
+        val application = ctx as app.gimy.tv.GimyApplication
+        assertTrue("receiver started", (application.castServer?.port ?: -1) > 0)
+        c.pause().stop()
+        val f = app.gimy.tv.GimyApplication::class.java.getDeclaredField("visible").apply { isAccessible = true }
+        val visible = f.get(application) as MutableSet<*>
+        assertFalse("stopped screen still counted as visible", visible.contains(c.get()))
+        // Other tests share this application object and leave screens started; without them the receiver stops.
+        visible.clear()
+        c.destroy()
+        assertEquals(null, application.castServer)
+    }
+
+
     private val prefs get() = ctx.getSharedPreferences("gimy", android.content.Context.MODE_PRIVATE)
 
     @Test fun phoneSwitchToWebVersion() {

@@ -38,6 +38,10 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import app.gimy.tv.GimyApplication
 import app.gimy.tv.R
+import app.gimy.tv.cast.CastPicker
+import app.gimy.tv.cast.CastServer
+import app.gimy.tv.cast.RemotePlayer
+import org.json.JSONObject
 import java.util.concurrent.Executors
 import kotlin.math.abs
 
@@ -53,11 +57,14 @@ import kotlin.math.abs
  * episodes / speed, a next-episode countdown, and remote / touch gestures.
  */
 @OptIn(UnstableApi::class)
-class PlayerActivity : AppCompatActivity() {
+class PlayerActivity : AppCompatActivity(), RemotePlayer {
 
     companion object {
         const val EXTRA_URL = "url"
         const val EXTRA_USER_AGENT = "user_agent"
+
+        /** Start here (ms) instead of the saved position, e.g. when sent from a phone. */
+        const val EXTRA_START_MS = "start_ms"
 
         /** The user asked to play [EXTRA_URL] in the web page instead. */
         const val RESULT_WEB_PLAYBACK = RESULT_FIRST_USER
@@ -120,6 +127,7 @@ class PlayerActivity : AppCompatActivity() {
     private var shownOnce = false
     private var seekDelta = 0L
     private var speed = 1f
+    private var startOverrideMs = -1L
     private val prefs by lazy { getSharedPreferences("gimy", MODE_PRIVATE) }
 
     /** "過濾影片廣告": prefer lines without ads and cut inserted ad segments. */
@@ -196,6 +204,12 @@ class PlayerActivity : AppCompatActivity() {
         playerView.player = player
         playerView.keepScreenOn = true
 
+        startOverrideMs = intent.getLongExtra(EXTRA_START_MS, -1L)
+        // Phones: send this episode to a TV (TVs receive; they do not send).
+        findViewById<View>(R.id.cast).apply {
+            visibility = if (isTv) View.GONE else View.VISIBLE
+            setOnClickListener { castToDevice() }
+        }
         val url = intent.getStringExtra(EXTRA_URL)
         if (url.isNullOrBlank()) {
             finish()
@@ -206,10 +220,12 @@ class PlayerActivity : AppCompatActivity() {
 
     override fun onStart() {
         super.onStart()
+        CastServer.player = this
         main.post(progressTask)
     }
 
     override fun onStop() {
+        if (CastServer.player === this) CastServer.player = null
         savePosition()
         player.pause()
         main.removeCallbacks(progressTask)
@@ -365,7 +381,7 @@ class PlayerActivity : AppCompatActivity() {
             showLoadFailure("這一集沒有 App 支援的線路")
             return
         }
-        val resume = store.position(p.url)
+        val resume = startOverrideMs.takeIf { it >= 0 }?.also { startOverrideMs = -1 } ?: store.position(p.url)
         if (resume > 0) showBubble(R.drawable.ic_play, "從 ${formatTime(resume)} 繼續播放", 2500)
         playLine(start, resume)
     }
@@ -490,6 +506,55 @@ class PlayerActivity : AppCompatActivity() {
             showControls()
             if (p.nextUrl == null) showBubble(R.drawable.ic_check, "已經是最後一集", 2500)
         }
+    }
+
+    // ---------------------------------------------------------------------
+    // Play on another device
+    // ---------------------------------------------------------------------
+
+    private fun castToDevice() {
+        val url = page?.url ?: currentUrl.ifBlank { return }
+        CastPicker.show(this, url, player.currentPosition.coerceAtLeast(0)) {
+            player.pause()
+            savePosition()
+            finish() // the phone becomes the remote
+        }
+    }
+
+    override fun remoteStatus(): JSONObject {
+        val p = page
+        val dur = player.duration.takeIf { it != C.TIME_UNSET && it > 0 } ?: 0L
+        return JSONObject()
+            .put("active", true)
+            .put("url", p?.url ?: currentUrl)
+            .put("title", p?.title.orEmpty())
+            .put("episode", p?.episodeName.orEmpty())
+            .put("line", lines.getOrNull(lineIndex)?.name.orEmpty())
+            .put("position", player.currentPosition)
+            .put("duration", dur)
+            .put("playing", player.isPlaying)
+            .put("loading", loading.visibility == View.VISIBLE)
+            .put("hasNext", p?.nextUrl != null)
+            .put("hasPrev", p?.prevUrl != null)
+    }
+
+    override fun remoteControl(action: String, value: Long) {
+        when (action) {
+            "toggle" -> togglePlay()
+            "play" -> player.play()
+            "pause" -> player.pause()
+            "seek" -> seekMs(value)
+            "seekTo" -> { player.seekTo(value.coerceAtLeast(0)); showControls() }
+            "next" -> playNext()
+            "prev" -> playPrevious()
+            "stop" -> finish()
+        }
+    }
+
+    override fun remoteLoad(url: String, positionMs: Long) {
+        startOverrideMs = positionMs
+        showBubble(R.drawable.ic_cast, "收到其他裝置的播放", 2000)
+        load(url)
     }
 
     private fun playNext() {

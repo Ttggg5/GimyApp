@@ -94,6 +94,13 @@ class DetailActivity : AppCompatActivity() {
         }
 
         views.play.setOnClickListener { playEpisode(playTarget()) }
+        findViewById<View>(R.id.cast).apply {
+            visibility = if (app.gimy.tv.GimyApplication.isTv(this@DetailActivity)) View.GONE else View.VISIBLE
+            setOnClickListener {
+                val target = playTarget()
+                app.gimy.tv.cast.CastPicker.show(this@DetailActivity, target, store.position(target))
+            }
+        }
         findViewById<Button>(R.id.web).setOnClickListener { finishWith(RESULT_WEB_PAGE, page?.url ?: url) }
         findViewById<Button>(R.id.stateWeb).setOnClickListener { finishWith(RESULT_WEB_PAGE, url) }
         findViewById<Button>(R.id.retry).setOnClickListener { load() }

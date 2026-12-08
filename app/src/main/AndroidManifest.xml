@@ -65,6 +65,10 @@
             android:windowSoftInputMode="adjustResize|stateVisible" />
 
         <activity
+            android:name=".cast.RemoteControlActivity"
+            android:exported="false" />
+
+        <activity
             android:name=".browse.VerifyActivity"
             android:theme="@style/WebTheme"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|density"

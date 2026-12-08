@@ -41,9 +41,49 @@ class GimyApplication : Application(), ImageLoaderFactory {
         }
     }
 
+    /** "Play on another device": TVs receive while the app is on screen. */
+    var castServer: app.gimy.tv.cast.CastServer? = null
+        private set
+    /** Activities on screen (a set, not a counter: robust to unbalanced callbacks). */
+    private val visible = java.util.Collections.newSetFromMap(java.util.WeakHashMap<android.app.Activity, Boolean>())
+
     override fun onCreate() {
         super.onCreate()
         applyTheme(this)
+        if (isTv(this)) registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
+            override fun onActivityStarted(a: android.app.Activity) {
+                visible.add(a)
+                if (castServer == null) startCastServer()
+            }
+
+            override fun onActivityStopped(a: android.app.Activity) = gone(a)
+
+            override fun onActivityCreated(a: android.app.Activity, b: android.os.Bundle?) = Unit
+            override fun onActivityResumed(a: android.app.Activity) = Unit
+            override fun onActivityPaused(a: android.app.Activity) = Unit
+            override fun onActivitySaveInstanceState(a: android.app.Activity, b: android.os.Bundle) = Unit
+            override fun onActivityDestroyed(a: android.app.Activity) = gone(a)
+        })
+    }
+
+    private fun gone(a: android.app.Activity) {
+        visible.remove(a)
+        if (visible.isEmpty()) {
+            castServer?.stop()
+            castServer = null
+        }
+    }
+
+    private fun startCastServer() {
+        val server = app.gimy.tv.cast.CastServer(this) { url, pos ->
+            // The app is on screen, so it may open the player.
+            startActivity(
+                app.gimy.tv.player.PlayerActivity.intent(this, url, AppUa.get(this))
+                    .putExtra(app.gimy.tv.player.PlayerActivity.EXTRA_START_MS, pos)
+                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
+        }
+        runCatching { server.start() }.onSuccess { castServer = server }
     }
 
     /** Posters: same User-Agent as everything else, with memory and disk caches. */

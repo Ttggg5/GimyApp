@@ -376,6 +376,19 @@ class BrowseActivity : BaseBrowseActivity() {
             getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(AdFilter.PREF, !adsOn).apply()
             Toast.makeText(this, if (!adsOn) "過濾影片廣告：開（優先選無廣告線路、跳過插入的廣告）" else "過濾影片廣告：關", Toast.LENGTH_SHORT).show()
         }
+        if (isTv) {
+            val addr = app.gimy.tv.cast.CastServer.localAddresses().firstOrNull()
+            val port = (application as GimyApplication).castServer?.port ?: app.gimy.tv.cast.CastServer.DEFAULT_PORT
+            o += OptionSheet.Option("在其他裝置播放", R.drawable.ic_cast, detail = addr?.let { "$it:$port" } ?: "未連上網路") {
+                OptionSheet.message(
+                    this, "從手機投放到這台電視",
+                    "1. 手機和這台電視連同一個 Wi-Fi\n2. 手機打開 Gimy TV，在影片頁或播放器按「投放」圖示\n" +
+                        "3. 選「${app.gimy.tv.cast.CastServer.deviceName()}」\n\n" +
+                        "找不到時可以在手機輸入：${addr ?: "（電視未連上網路）"}" + (if (addr != null && port != app.gimy.tv.cast.CastServer.DEFAULT_PORT) ":$port" else "") +
+                        "\n\n電視上的 Gimy TV 要開著（任何畫面都可以）才能接收。",
+                )
+            }
+        }
         o += OptionSheet.Option("檢查更新", R.drawable.ic_update, detail = "v${updater.currentVersion}") { updater.checkNow() }
         o += OptionSheet.Option("操作說明", R.drawable.ic_help) { showHelp() }
         o += OptionSheet.Option("離開", R.drawable.ic_exit) { finish() }
