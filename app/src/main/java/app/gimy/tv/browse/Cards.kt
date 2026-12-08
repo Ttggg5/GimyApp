@@ -191,7 +191,7 @@ class RowsAdapter(
  * section is shown as one horizontal row instead.
  */
 class SectionGridAdapter(
-    columns: Int,
+    initialColumns: Int,
     /** Rows of posters per section ("更多 ›" shows the rest). */
     private val rowsPerSection: Int,
     private val loadImages: Boolean = true,
@@ -210,7 +210,7 @@ class SectionGridAdapter(
     private var lastSections: List<Section> = emptyList()
 
     /** Posters per row; changing it (fold / unfold) re-lays the sections out. */
-    var columns: Int = columns
+    var columns: Int = initialColumns
         set(value) {
             if (field == value) return
             field = value
@@ -235,7 +235,8 @@ class SectionGridAdapter(
 
     /** Full-width items span all columns. */
     val spanLookup = object : GridLayoutManager.SpanSizeLookup() {
-        override fun getSpanSize(position: Int) = if (items.getOrNull(position) is Item.Poster) 1 else columns
+        // The current column count (not the constructor's): headers and rows span the full width.
+        override fun getSpanSize(position: Int) = if (items.getOrNull(position) is Item.Poster) 1 else this@SectionGridAdapter.columns
     }
 
     override fun getItemCount() = items.size

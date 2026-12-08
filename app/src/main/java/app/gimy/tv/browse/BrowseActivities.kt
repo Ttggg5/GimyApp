@@ -170,6 +170,7 @@ class BrowseActivity : BaseBrowseActivity() {
     private data class Dest(val label: String, val icon: Int, val make: (() -> Fragment)?, val action: (() -> Unit)? = null)
 
     private lateinit var nav: LinearLayout
+    private val navItems = ArrayList<View>()
     private lateinit var brand: TextView
     private lateinit var updater: UpdateManager
     private lateinit var dests: List<Dest>
@@ -240,23 +241,12 @@ class BrowseActivity : BaseBrowseActivity() {
                 }
             }
             nav.addView(v)
+            navItems += v
         }
 
         if (railLayout) setupRail() else {
-            app.gimy.tv.ui.Adaptive.onWidth(nav) { w ->
-                val wide = w >= app.gimy.tv.ui.Adaptive.WIDE_DP
-                nav.gravity = android.view.Gravity.CENTER_HORIZONTAL
-                val itemW = (104 * resources.displayMetrics.density).toInt()
-                for (i in 0 until nav.childCount) {
-                    val lp = nav.getChildAt(i).layoutParams as LinearLayout.LayoutParams
-                    val (width, weight) = if (wide) itemW to 0f else 0 to 1f
-                    if (lp.width != width || lp.weight != weight) {
-                        lp.width = width
-                        lp.weight = weight
-                        nav.getChildAt(i).layoutParams = lp
-                    }
-                }
-            }
+            // Unfolded / tablet: navigation rail on the left; folded: bottom bar.
+            app.gimy.tv.ui.Adaptive.onWidth(findViewById(R.id.root)) { w -> setTabletNav(w >= app.gimy.tv.ui.Adaptive.WIDE_DP) }
             findViewById<View>(R.id.searchButton).setOnClickListener { startActivity(Intent(this, SearchActivity::class.java)) }
             findViewById<View>(R.id.webSwitch).setOnClickListener { switchToWeb() }
             findViewById<View>(R.id.moreButton).setOnClickListener { showOptions() }
@@ -312,10 +302,28 @@ class BrowseActivity : BaseBrowseActivity() {
         if (existing != null) tx.show(existing) else tx.add(R.id.content, dests[index].make!!.invoke(), "dest$index")
         tx.commitNow()
         current = index
-        for (i in 0 until nav.childCount) nav.getChildAt(i).isSelected = i == index
+        navItems.forEachIndexed { i, v -> v.isSelected = i == index }
     }
 
     private fun currentFragment() = supportFragmentManager.findFragmentByTag("dest$current")
+
+    /** Phone layout: the navigation items in a rail on the left ([wide]) or in the bottom bar. */
+    private fun setTabletNav(wide: Boolean) {
+        val side = findViewById<LinearLayout>(R.id.sideNav) ?: return
+        val target = if (wide) side else nav
+        if (navItems.isEmpty() || navItems[0].parent === target) return
+        val d = resources.displayMetrics.density
+        navItems.forEach { (it.parent as? ViewGroup)?.removeView(it) }
+        navItems.forEach { v ->
+            val lp = if (wide) LinearLayout.LayoutParams((72 * d).toInt(), (64 * d).toInt()).apply { bottomMargin = (8 * d).toInt() }
+            else LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f)
+            target.addView(v, lp)
+        }
+        side.visibility = if (wide) View.VISIBLE else View.GONE
+        findViewById<View>(R.id.sideDivider).visibility = side.visibility
+        nav.visibility = if (wide) View.GONE else View.VISIBLE
+        findViewById<View>(R.id.navDivider).visibility = nav.visibility
+    }
 
     private fun inRail(v: View?): Boolean {
         var p: View? = v

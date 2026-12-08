@@ -77,24 +77,36 @@ class FoldableTest {
         val a = c.get()
         fun homeList() = a.supportFragmentManager.fragments.first { it.isVisible }.requireView().findViewById<RecyclerView>(R.id.list)
         fun spans() = (homeList().layoutManager as GridLayoutManager).spanCount
-        fun navItemWidth() = a.findViewById<LinearLayout>(R.id.nav).getChildAt(0).layoutParams.width
+        val side = a.findViewById<LinearLayout>(R.id.sideNav)
+        val bottom = a.findViewById<LinearLayout>(R.id.nav)
+        fun homeGrid() = homeList().adapter as app.gimy.tv.browse.SectionGridAdapter
         assertEquals(3, spans())
-        assertEquals(0, navItemWidth()) // weighted: spread over the width
+        assertEquals(5, bottom.childCount)
+        assertEquals(View.GONE, side.visibility)
 
         // Unfold.
         RuntimeEnvironment.setQualifiers("w673dp-h841dp")
         c.configurationChange()
         resize(a, looper)
         assertSame("not recreated", a, c.get())
-        assertEquals(5, spans())
-        assertTrue("compact nav items", navItemWidth() > 0)
+        assertEquals("rail takes 88dp + divider", Adaptive.posterColumns(673f - 89f), spans())
+        assertEquals(spans(), homeGrid().columns)
+        // Headers and rows span the whole width (the v1.8.0 bug: they kept 3 columns).
+        homeGrid().submit(listOf(app.gimy.tv.browse.Section("繼續觀看", null, listOf(app.gimy.tv.browse.Card("a", "u", null, "", "")))), emptyList())
+        assertEquals(spans(), (homeList().layoutManager as GridLayoutManager).spanSizeLookup.getSpanSize(0))
+        assertEquals("tablet: rail on the left", View.VISIBLE, side.visibility)
+        assertEquals(5, side.childCount)
+        assertEquals(View.GONE, bottom.visibility)
+        assertTrue(side.getChildAt(0).isSelected) // 首頁 still selected
 
         // Fold again.
         RuntimeEnvironment.setQualifiers("w411dp-h891dp")
         c.configurationChange()
         resize(a, looper)
         assertEquals(3, spans())
-        assertEquals(0, navItemWidth())
+        assertEquals(5, bottom.childCount)
+        assertEquals(View.VISIBLE, bottom.visibility)
+        assertEquals(View.GONE, side.visibility)
         c.pause().stop().destroy()
     }
 }

@@ -1,78 +1,103 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Phone: app bar, content, bottom navigation. -->
+<!-- Phone: app bar, content, bottom navigation. Wide windows (unfolded, tablet):
+     the navigation moves to a rail on the left (BrowseActivity, at run time). -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@color/bg"
-    android:orientation="vertical">
+    android:orientation="horizontal">
 
     <LinearLayout
-        android:id="@+id/appBar"
-        android:layout_width="match_parent"
-        android:layout_height="56dp"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:paddingStart="16dp"
-        android:paddingEnd="4dp">
-
-        <TextView
-            android:id="@+id/brand"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:textColor="@color/text_primary"
-            android:textSize="21sp"
-            android:textStyle="bold" />
-
-        <!-- Switch to the web version (kept apart from the ⋮ menu). -->
-        <TextView
-            android:id="@+id/webSwitch"
-            style="@style/SecondaryButton"
-            android:layout_height="36dp"
-            android:layout_marginEnd="4dp"
-            android:drawableStart="@drawable/ic_web"
-            android:drawablePadding="6dp"
-            android:drawableTint="@color/on_focus_text"
-            android:paddingStart="12dp"
-            android:paddingEnd="14dp"
-            android:text="網頁版"
-            android:textSize="14sp" />
-
-        <ImageButton
-            android:id="@+id/searchButton"
-            android:layout_width="48dp"
-            android:layout_height="48dp"
-            android:background="@drawable/icon_btn_bg"
-            android:contentDescription="搜尋"
-            android:src="@drawable/ic_search"
-            android:tint="@color/text_primary" />
-
-        <ImageButton
-            android:id="@+id/moreButton"
-            android:layout_width="48dp"
-            android:layout_height="48dp"
-            android:background="@drawable/icon_btn_bg"
-            android:contentDescription="更多"
-            android:src="@drawable/ic_more_vert"
-            android:tint="@color/text_primary" />
-    </LinearLayout>
-
-    <FrameLayout
-        android:id="@+id/content"
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1" />
+        android:id="@+id/sideNav"
+        android:layout_width="88dp"
+        android:layout_height="match_parent"
+        android:gravity="center_horizontal"
+        android:orientation="vertical"
+        android:paddingTop="72dp"
+        android:visibility="gone" />
 
     <View
-        android:layout_width="match_parent"
-        android:layout_height="1dp"
-        android:background="@color/divider" />
+        android:id="@+id/sideDivider"
+        android:layout_width="1dp"
+        android:layout_height="match_parent"
+        android:background="@color/divider"
+        android:visibility="gone" />
 
     <LinearLayout
-        android:id="@+id/nav"
-        android:layout_width="match_parent"
-        android:layout_height="56dp"
-        android:background="@color/bg"
-        android:orientation="horizontal" />
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="1"
+        android:orientation="vertical">
+
+        <LinearLayout
+            android:id="@+id/appBar"
+            android:layout_width="match_parent"
+            android:layout_height="56dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="16dp"
+            android:paddingEnd="4dp">
+
+            <TextView
+                android:id="@+id/brand"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:textColor="@color/text_primary"
+                android:textSize="21sp"
+                android:textStyle="bold" />
+
+            <!-- Switch to the web version (kept apart from the ⋮ menu). -->
+            <TextView
+                android:id="@+id/webSwitch"
+                style="@style/SecondaryButton"
+                android:layout_height="36dp"
+                android:layout_marginEnd="4dp"
+                android:drawableStart="@drawable/ic_web"
+                android:drawablePadding="6dp"
+                android:drawableTint="@color/on_focus_text"
+                android:paddingStart="12dp"
+                android:paddingEnd="14dp"
+                android:text="網頁版"
+                android:textSize="14sp" />
+
+            <ImageButton
+                android:id="@+id/searchButton"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:background="@drawable/icon_btn_bg"
+                android:contentDescription="搜尋"
+                android:src="@drawable/ic_search"
+                android:tint="@color/text_primary" />
+
+            <ImageButton
+                android:id="@+id/moreButton"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:background="@drawable/icon_btn_bg"
+                android:contentDescription="更多"
+                android:src="@drawable/ic_more_vert"
+                android:tint="@color/text_primary" />
+        </LinearLayout>
+
+        <FrameLayout
+            android:id="@+id/content"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1" />
+
+        <View
+            android:id="@+id/navDivider"
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:background="@color/divider" />
+
+        <LinearLayout
+            android:id="@+id/nav"
+            android:layout_width="match_parent"
+            android:layout_height="56dp"
+            android:background="@color/bg"
+            android:orientation="horizontal" />
+    </LinearLayout>
 </LinearLayout>
