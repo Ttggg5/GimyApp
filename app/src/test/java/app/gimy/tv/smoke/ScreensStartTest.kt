@@ -56,6 +56,12 @@ class ScreensStartTest {
 
     @Test fun search() = start<SearchActivity>()
 
+    private fun playerIntent() = app.gimy.tv.player.PlayerActivity.intent(ctx, "https://gmtv.app/watch/RPfNj5LuiNO", "Mozilla/5.0")
+
+    @Test fun playerPhone() = start<app.gimy.tv.player.PlayerActivity>(playerIntent())
+
+    @Test @Config(qualifiers = "television") fun playerTv() = start<app.gimy.tv.player.PlayerActivity>(playerIntent())
+
     @Test fun remoteControl() = start<app.gimy.tv.cast.RemoteControlActivity>(
         app.gimy.tv.cast.RemoteControlActivity.intent(ctx, app.gimy.tv.cast.CastDevice("客廳電視", "127.0.0.1", 1))
     )

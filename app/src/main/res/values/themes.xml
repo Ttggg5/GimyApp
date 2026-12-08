@@ -107,4 +107,53 @@
         <item name="android:windowEnterAnimation">@anim/sheet_in_side</item>
         <item name="android:windowExitAnimation">@anim/sheet_out_side</item>
     </style>
+
+    <!-- TV player: flat icon + text buttons. -->
+    <style name="PlayerFlat">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">40dp</item>
+        <item name="android:layout_marginEnd">4dp</item>
+        <item name="android:paddingStart">12dp</item>
+        <item name="android:paddingEnd">14dp</item>
+        <item name="android:gravity">center</item>
+        <item name="android:drawablePadding">8dp</item>
+        <item name="android:drawableTint">@color/player_on_btn</item>
+        <item name="android:textColor">@color/player_on_btn</item>
+        <item name="android:textSize">15sp</item>
+        <item name="android:background">@drawable/player_flat_bg</item>
+        <item name="android:focusable">true</item>
+        <item name="android:clickable">true</item>
+        <item name="android:singleLine">true</item>
+    </style>
+
+    <!-- Phone player: icon with a caption (top-right actions). -->
+    <style name="PlayerAction">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:minWidth">48dp</item>
+        <item name="android:orientation">vertical</item>
+        <item name="android:gravity">center_horizontal</item>
+        <item name="android:paddingHorizontal">8dp</item>
+        <item name="android:paddingVertical">6dp</item>
+        <item name="android:background">@drawable/player_action_bg</item>
+        <item name="android:focusable">true</item>
+        <item name="android:clickable">true</item>
+    </style>
+
+    <style name="PlayerActionIcon">
+        <item name="android:layout_width">24dp</item>
+        <item name="android:layout_height">24dp</item>
+        <item name="android:duplicateParentState">true</item>
+        <item name="android:tint">@color/player_on_btn</item>
+        <item name="android:importantForAccessibility">no</item>
+    </style>
+
+    <style name="PlayerActionLabel">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginTop">3dp</item>
+        <item name="android:duplicateParentState">true</item>
+        <item name="android:textColor">@color/player_on_btn</item>
+        <item name="android:textSize">11sp</item>
+    </style>
 </resources>

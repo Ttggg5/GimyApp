@@ -17,7 +17,7 @@
         app:shutter_background_color="@android:color/black"
         app:use_controller="false" />
 
-    <!-- Phone gestures: tap shows / hides the controls, double tap at the sides seeks. -->
+    <!-- Touch: tap shows / hides the controls, double tap at the sides seeks. -->
     <View
         android:id="@+id/touchLayer"
         android:layout_width="match_parent"
@@ -41,6 +41,7 @@
             android:layout_gravity="bottom"
             android:background="@drawable/player_bottom_scrim" />
 
+        <!-- Phone: title at the top left, actions with captions at the top right. -->
         <LinearLayout
             android:id="@+id/topBar"
             android:layout_width="match_parent"
@@ -49,7 +50,7 @@
             android:gravity="center_vertical"
             android:orientation="horizontal"
             android:paddingHorizontal="@dimen/player_padding"
-            android:paddingTop="16dp">
+            android:paddingTop="14dp">
 
             <ImageButton
                 android:id="@+id/back"
@@ -82,54 +83,86 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
+                    android:ellipsize="end"
+                    android:maxLines="1"
                     android:textColor="#CCFFFFFF"
                     android:textSize="14sp" />
             </LinearLayout>
 
-            <ImageButton
+            <LinearLayout
+                android:id="@+id/btnEpisodes"
+                style="@style/PlayerAction"
+                android:contentDescription="選集">
+
+                <ImageView
+                    style="@style/PlayerActionIcon"
+                    android:src="@drawable/ic_list" />
+
+                <TextView
+                    style="@style/PlayerActionLabel"
+                    android:text="選集" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/btnLines"
+                style="@style/PlayerAction"
+                android:contentDescription="線路">
+
+                <ImageView
+                    style="@style/PlayerActionIcon"
+                    android:src="@drawable/ic_swap" />
+
+                <TextView
+                    style="@style/PlayerActionLabel"
+                    android:text="線路" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/btnSpeed"
+                style="@style/PlayerAction"
+                android:contentDescription="播放速度">
+
+                <ImageView
+                    style="@style/PlayerActionIcon"
+                    android:src="@drawable/ic_speed" />
+
+                <TextView
+                    android:id="@+id/speedLabel"
+                    style="@style/PlayerActionLabel"
+                    android:text="1.0x" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/btnWeb"
+                style="@style/PlayerAction"
+                android:contentDescription="用網頁播放">
+
+                <ImageView
+                    style="@style/PlayerActionIcon"
+                    android:src="@drawable/ic_web" />
+
+                <TextView
+                    style="@style/PlayerActionLabel"
+                    android:text="網頁" />
+            </LinearLayout>
+
+            <LinearLayout
                 android:id="@+id/cast"
-                style="@style/PlayerRound"
-                android:layout_width="44dp"
-                android:layout_height="44dp"
-                android:padding="10dp"
-                android:contentDescription="在其他裝置播放"
-                android:src="@drawable/ic_cast" />
+                style="@style/PlayerAction"
+                android:contentDescription="在其他裝置播放">
+
+                <ImageView
+                    style="@style/PlayerActionIcon"
+                    android:src="@drawable/ic_cast" />
+
+                <TextView
+                    style="@style/PlayerActionLabel"
+                    android:text="投放" />
+            </LinearLayout>
+
         </LinearLayout>
 
-        <!-- Phone: big centre buttons. -->
-        <LinearLayout
-            android:id="@+id/centerControls"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_gravity="center"
-            android:gravity="center"
-            android:orientation="horizontal">
-
-            <ImageButton
-                android:id="@+id/centerRew"
-                style="@style/PlayerRound"
-                android:contentDescription="倒退 10 秒"
-                android:src="@drawable/ic_replay" />
-
-            <ImageButton
-                android:id="@+id/centerPlay"
-                android:layout_width="76dp"
-                android:layout_height="76dp"
-                android:layout_marginHorizontal="40dp"
-                android:background="@drawable/player_play_bg"
-                android:contentDescription="播放 / 暫停"
-                android:padding="20dp"
-                android:scaleType="fitCenter"
-                android:src="@drawable/ic_pause"
-                android:tint="@color/player_on_btn" />
-
-            <ImageButton
-                android:id="@+id/centerFwd"
-                style="@style/PlayerRound"
-                android:contentDescription="快轉 10 秒"
-                android:src="@drawable/ic_forward" />
-        </LinearLayout>
-
+        <!-- Phone: progress, then the playback buttons centred below it. -->
         <LinearLayout
             android:id="@+id/bottomBar"
             android:layout_width="match_parent"
@@ -137,7 +170,7 @@
             android:layout_gravity="bottom"
             android:orientation="vertical"
             android:paddingHorizontal="@dimen/player_padding"
-            android:paddingBottom="18dp">
+            android:paddingBottom="14dp">
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -177,228 +210,64 @@
                     android:textSize="14sp" />
             </LinearLayout>
 
-            <HorizontalScrollView
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="10dp"
-                android:clipToPadding="false"
-                android:scrollbars="none">
+                android:layout_marginTop="6dp"
+                android:gravity="center"
+                android:orientation="horizontal">
 
-                <LinearLayout
-                    android:id="@+id/buttons"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:orientation="horizontal">
+                <ImageButton
+                    android:id="@+id/btnPrev"
+                    style="@style/PlayerRound"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
+                    android:layout_marginHorizontal="10dp"
+                    android:contentDescription="上一集"
+                    android:src="@drawable/ic_skip_prev" />
 
-                    <TextView
-                        android:id="@+id/btnPlay"
-                        style="@style/PlayerChip"
-                        android:drawableStart="@drawable/ic_pause"
-                        android:text="暫停" />
+                <ImageButton
+                    android:id="@+id/btnRew"
+                    style="@style/PlayerRound"
+                    android:layout_width="52dp"
+                    android:layout_height="52dp"
+                    android:layout_marginHorizontal="10dp"
+                    android:contentDescription="倒退 10 秒"
+                    android:src="@drawable/ic_replay" />
 
-                    <TextView
-                        android:id="@+id/btnRew"
-                        style="@style/PlayerChip"
-                        android:drawableStart="@drawable/ic_replay"
-                        android:text="−10 秒" />
+                <ImageButton
+                    android:id="@+id/btnPlay"
+                    android:layout_width="68dp"
+                    android:layout_height="68dp"
+                    android:layout_marginHorizontal="12dp"
+                    android:background="@drawable/player_play_bg"
+                    android:contentDescription="播放 / 暫停"
+                    android:padding="18dp"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/ic_pause"
+                    android:tint="@color/player_on_btn" />
 
-                    <TextView
-                        android:id="@+id/btnFwd"
-                        style="@style/PlayerChip"
-                        android:drawableStart="@drawable/ic_forward"
-                        android:text="+10 秒" />
+                <ImageButton
+                    android:id="@+id/btnFwd"
+                    style="@style/PlayerRound"
+                    android:layout_width="52dp"
+                    android:layout_height="52dp"
+                    android:layout_marginHorizontal="10dp"
+                    android:contentDescription="快轉 10 秒"
+                    android:src="@drawable/ic_forward" />
 
-                    <TextView
-                        android:id="@+id/btnNext"
-                        style="@style/PlayerChip"
-                        android:drawableStart="@drawable/ic_skip_next"
-                        android:text="下一集" />
+                <ImageButton
+                    android:id="@+id/btnNext"
+                    style="@style/PlayerRound"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
+                    android:layout_marginHorizontal="10dp"
+                    android:contentDescription="下一集"
+                    android:src="@drawable/ic_skip_next" />
 
-                    <TextView
-                        android:id="@+id/btnEpisodes"
-                        style="@style/PlayerChip"
-                        android:drawableStart="@drawable/ic_list"
-                        android:text="選集" />
-
-                    <TextView
-                        android:id="@+id/btnLines"
-                        style="@style/PlayerChip"
-                        android:drawableStart="@drawable/ic_swap"
-                        android:text="線路" />
-
-                    <TextView
-                        android:id="@+id/btnSpeed"
-                        style="@style/PlayerChip"
-                        android:drawableStart="@drawable/ic_speed"
-                        android:text="1.0x" />
-
-                    <TextView
-                        android:id="@+id/btnWeb"
-                        style="@style/PlayerChip"
-                        android:drawableStart="@drawable/ic_web"
-                        android:text="網頁播放" />
-                </LinearLayout>
-            </HorizontalScrollView>
+            </LinearLayout>
         </LinearLayout>
     </FrameLayout>
 
-    <!-- "+10 秒" while seeking with the remote or double tap. -->
-    <TextView
-        android:id="@+id/seekBubble"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_gravity="center"
-        android:background="@drawable/player_card_bg"
-        android:drawablePadding="10dp"
-        android:drawableTint="#FFFFFF"
-        android:gravity="center"
-        android:paddingHorizontal="22dp"
-        android:paddingVertical="12dp"
-        android:textColor="#FFFFFF"
-        android:textSize="20sp"
-        android:textStyle="bold"
-        android:visibility="gone" />
-
-    <!-- Next episode countdown. -->
-    <LinearLayout
-        android:id="@+id/nextUp"
-        android:layout_width="300dp"
-        android:layout_height="wrap_content"
-        android:layout_gravity="bottom|end"
-        android:layout_marginEnd="@dimen/player_padding"
-        android:layout_marginBottom="130dp"
-        android:background="@drawable/player_card_bg"
-        android:orientation="vertical"
-        android:padding="16dp"
-        android:visibility="gone">
-
-        <TextView
-            android:id="@+id/nextUpTitle"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:textColor="#FFFFFF"
-            android:textSize="17sp"
-            android:textStyle="bold" />
-
-        <TextView
-            android:id="@+id/nextUpCount"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
-            android:textColor="#CCFFFFFF"
-            android:textSize="14sp" />
-
-        <LinearLayout
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:orientation="horizontal">
-
-            <TextView
-                android:id="@+id/nextUpPlay"
-                style="@style/PlayerChip"
-                android:drawableStart="@drawable/ic_skip_next"
-                android:text="立即播放" />
-
-            <TextView
-                android:id="@+id/nextUpCancel"
-                style="@style/PlayerChip"
-                android:text="取消" />
-        </LinearLayout>
-    </LinearLayout>
-
-    <LinearLayout
-        android:id="@+id/loading"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_gravity="center"
-        android:background="@drawable/player_card_bg"
-        android:gravity="center"
-        android:minWidth="200dp"
-        android:orientation="vertical"
-        android:paddingHorizontal="28dp"
-        android:paddingVertical="22dp">
-
-        <ProgressBar
-            android:layout_width="44dp"
-            android:layout_height="44dp"
-            android:indeterminateTint="@color/brand" />
-
-        <TextView
-            android:id="@+id/loadingText"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:textColor="#FFFFFF"
-            android:textSize="15sp" />
-    </LinearLayout>
-
-    <!-- Errors with actions (instead of system dialogs). -->
-    <LinearLayout
-        android:id="@+id/message"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_gravity="center"
-        android:background="@drawable/player_card_bg"
-        android:maxWidth="520dp"
-        android:minWidth="300dp"
-        android:orientation="vertical"
-        android:padding="22dp"
-        android:visibility="gone">
-
-        <TextView
-            android:id="@+id/messageTitle"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:textColor="#FFFFFF"
-            android:textSize="19sp"
-            android:textStyle="bold" />
-
-        <TextView
-            android:id="@+id/messageText"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:textColor="#CCFFFFFF"
-            android:textSize="15sp" />
-
-        <LinearLayout
-            android:id="@+id/messageButtons"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="18dp"
-            android:orientation="horizontal" />
-    </LinearLayout>
-
-    <!-- Side panel: lines, episodes, speed, options. -->
-    <LinearLayout
-        android:id="@+id/panel"
-        android:layout_width="@dimen/player_panel_w"
-        android:layout_height="match_parent"
-        android:layout_gravity="end"
-        android:background="@drawable/player_panel_bg"
-        android:clickable="true"
-        android:orientation="vertical"
-        android:paddingHorizontal="12dp"
-        android:paddingTop="20dp"
-        android:visibility="gone">
-
-        <TextView
-            android:id="@+id/panelTitle"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:paddingHorizontal="12dp"
-            android:paddingBottom="10dp"
-            android:textColor="#FFFFFF"
-            android:textSize="19sp"
-            android:textStyle="bold" />
-
-        <androidx.recyclerview.widget.RecyclerView
-            android:id="@+id/panelList"
-            android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:layout_weight="1"
-            android:clipToPadding="false"
-            android:paddingBottom="16dp" />
-    </LinearLayout>
+    <include layout="@layout/player_overlays" />
 </FrameLayout>

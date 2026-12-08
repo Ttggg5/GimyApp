@@ -1,0 +1,213 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@android:color/black"
+    android:focusable="true"
+    android:focusableInTouchMode="false">
+
+    <androidx.media3.ui.PlayerView
+        android:id="@+id/playerView"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:focusable="false"
+        app:show_buffering="when_playing"
+        app:shutter_background_color="@android:color/black"
+        app:use_controller="false" />
+
+    <!-- Touch: tap shows / hides the controls, double tap at the sides seeks. -->
+    <View
+        android:id="@+id/touchLayer"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
+
+    <FrameLayout
+        android:id="@+id/controls"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:visibility="gone">
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="140dp"
+            android:layout_gravity="top"
+            android:background="@drawable/player_top_scrim" />
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="220dp"
+            android:layout_gravity="bottom"
+            android:background="@drawable/player_bottom_scrim" />
+
+        <LinearLayout
+            android:id="@+id/topBar"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_gravity="top"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingHorizontal="@dimen/player_padding"
+            android:paddingTop="16dp">
+
+            <ImageButton
+                android:id="@+id/back"
+                style="@style/PlayerRound"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:padding="10dp"
+                android:contentDescription="返回"
+                android:src="@drawable/ic_back" />
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="14dp"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/title"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:textColor="#FFFFFF"
+                    android:textSize="20sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/subtitle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:textColor="#CCFFFFFF"
+                    android:textSize="14sp" />
+            </LinearLayout>
+
+            <!-- TVs receive casts; they do not send. -->
+            <View
+                android:id="@+id/cast"
+                android:layout_width="0dp"
+                android:layout_height="0dp"
+                android:visibility="gone" />
+        </LinearLayout>
+
+        <!-- TV: progress, then one row of flat buttons (playback left, settings right).
+             Nothing in the middle of the picture. -->
+        <LinearLayout
+            android:id="@+id/bottomBar"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_gravity="bottom"
+            android:orientation="vertical"
+            android:paddingHorizontal="@dimen/player_padding"
+            android:paddingBottom="18dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/position"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFeatureSettings="tnum"
+                    android:textColor="#FFFFFF"
+                    android:textSize="14sp" />
+
+                <androidx.media3.ui.DefaultTimeBar
+                    android:id="@+id/timeBar"
+                    android:layout_width="0dp"
+                    android:layout_height="36dp"
+                    android:layout_marginHorizontal="12dp"
+                    android:layout_weight="1"
+                    android:focusable="true"
+                    app:bar_height="4dp"
+                    app:buffered_color="#66FFFFFF"
+                    app:played_color="@color/brand"
+                    app:scrubber_color="@color/brand"
+                    app:scrubber_dragged_size="20dp"
+                    app:scrubber_enabled_size="14dp"
+                    app:unplayed_color="#33FFFFFF" />
+
+                <TextView
+                    android:id="@+id/duration"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFeatureSettings="tnum"
+                    android:textColor="#CCFFFFFF"
+                    android:textSize="14sp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                    <TextView
+                        android:id="@+id/btnPlay"
+                        style="@style/PlayerFlat"
+                        android:drawableStart="@drawable/ic_pause"
+                        android:text="暫停" />
+
+                    <TextView
+                        android:id="@+id/btnRew"
+                        style="@style/PlayerFlat"
+                        android:drawableStart="@drawable/ic_replay"
+                        android:text="−10 秒" />
+
+                    <TextView
+                        android:id="@+id/btnFwd"
+                        style="@style/PlayerFlat"
+                        android:drawableStart="@drawable/ic_forward"
+                        android:text="+10 秒" />
+
+                    <TextView
+                        android:id="@+id/btnNext"
+                        style="@style/PlayerFlat"
+                        android:drawableStart="@drawable/ic_skip_next"
+                        android:text="下一集" />
+
+                <View
+                    android:layout_width="0dp"
+                    android:layout_height="1dp"
+                    android:layout_weight="1" />
+
+                    <TextView
+                        android:id="@+id/btnEpisodes"
+                        style="@style/PlayerFlat"
+                        android:drawableStart="@drawable/ic_list"
+                        android:text="選集" />
+
+                    <TextView
+                        android:id="@+id/btnLines"
+                        style="@style/PlayerFlat"
+                        android:drawableStart="@drawable/ic_swap"
+                        android:text="線路" />
+
+                    <TextView
+                        android:id="@+id/btnSpeed"
+                        style="@style/PlayerFlat"
+                        android:drawableStart="@drawable/ic_speed"
+                        android:text="1.0x" />
+
+                    <TextView
+                        android:id="@+id/btnWeb"
+                        style="@style/PlayerFlat"
+                        android:drawableStart="@drawable/ic_web"
+                        android:text="網頁播放" />
+
+            </LinearLayout>
+        </LinearLayout>
+    </FrameLayout>
+
+    <include layout="@layout/player_overlays" />
+</FrameLayout>

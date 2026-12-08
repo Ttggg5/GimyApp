@@ -88,11 +88,12 @@ class PlayerActivity : AppCompatActivity(), RemotePlayer {
     private lateinit var timeBar: DefaultTimeBar
     private lateinit var positionView: TextView
     private lateinit var durationView: TextView
-    private lateinit var btnPlay: TextView
+    // Phone layout: round buttons + captioned actions; TV layout: flat icon + text buttons.
+    private lateinit var btnPlay: View
     private lateinit var btnNext: View
+    private var btnPrev: View? = null
     private lateinit var btnEpisodes: View
-    private lateinit var btnSpeed: TextView
-    private lateinit var centerPlay: ImageButton
+    private lateinit var btnSpeed: View
     private lateinit var seekBubble: TextView
     private lateinit var nextUp: View
     private lateinit var nextUpTitle: TextView
@@ -258,7 +259,7 @@ class PlayerActivity : AppCompatActivity(), RemotePlayer {
         btnNext = findViewById(R.id.btnNext)
         btnEpisodes = findViewById(R.id.btnEpisodes)
         btnSpeed = findViewById(R.id.btnSpeed)
-        centerPlay = findViewById(R.id.centerPlay)
+        btnPrev = findViewById(R.id.btnPrev)
         seekBubble = findViewById(R.id.seekBubble)
         nextUp = findViewById(R.id.nextUp)
         nextUpTitle = findViewById(R.id.nextUpTitle)
@@ -273,15 +274,12 @@ class PlayerActivity : AppCompatActivity(), RemotePlayer {
         panelList.itemAnimator = null
 
         // TV uses the button row; the big centre buttons are for touch.
-        findViewById<View>(R.id.centerControls).visibility = if (isTv) View.GONE else View.VISIBLE
 
         findViewById<View>(R.id.back).setOnClickListener { finish() }
         btnPlay.setOnClickListener { togglePlay() }
-        centerPlay.setOnClickListener { togglePlay() }
         findViewById<View>(R.id.btnRew).setOnClickListener { seekMs(-10_000) }
         findViewById<View>(R.id.btnFwd).setOnClickListener { seekMs(10_000) }
-        findViewById<View>(R.id.centerRew).setOnClickListener { seekMs(-10_000) }
-        findViewById<View>(R.id.centerFwd).setOnClickListener { seekMs(10_000) }
+        btnPrev?.setOnClickListener { playPrevious() }
         btnNext.setOnClickListener { playNext() }
         btnEpisodes.setOnClickListener { chooseEpisode() }
         findViewById<View>(R.id.btnLines).setOnClickListener { chooseLine() }
@@ -371,7 +369,13 @@ class PlayerActivity : AppCompatActivity(), RemotePlayer {
         currentUrl = p.url
         store.recordWatch(p)
         titleView.text = p.title
-        btnNext.visibility = if (p.nextUrl != null) View.VISIBLE else View.GONE
+        if (btnPrev != null) {
+            // Phone: keep the centred group symmetric; dim what is not available.
+            setAvailable(btnNext, p.nextUrl != null)
+            setAvailable(btnPrev!!, p.prevUrl != null)
+        } else {
+            btnNext.visibility = if (p.nextUrl != null) View.VISIBLE else View.GONE
+        }
         btnEpisodes.visibility = if (p.episodes.size > 1) View.VISIBLE else View.GONE
         val preferred = store.preferredSid(p.vodId)
         val start = l.indexOfFirst { it.sid == preferred && it.supported }.takeIf { it >= 0 }
@@ -630,9 +634,13 @@ class PlayerActivity : AppCompatActivity(), RemotePlayer {
     private fun updatePlayButtons() {
         val playing = player.playWhenReady && player.playbackState != Player.STATE_ENDED
         val icon = if (playing) R.drawable.ic_pause else R.drawable.ic_play
-        btnPlay.setCompoundDrawablesRelativeWithIntrinsicBounds(icon, 0, 0, 0)
-        btnPlay.text = if (playing) "暫停" else "播放"
-        centerPlay.setImageResource(icon)
+        when (val b = btnPlay) {
+            is android.widget.ImageView -> b.setImageResource(icon)
+            is TextView -> {
+                b.setCompoundDrawablesRelativeWithIntrinsicBounds(icon, 0, 0, 0)
+                b.text = if (playing) "暫停" else "播放"
+            }
+        }
         if (playing) scheduleHide() else main.removeCallbacks(hideControlsTask)
     }
 
@@ -664,6 +672,11 @@ class PlayerActivity : AppCompatActivity(), RemotePlayer {
         } else if (nextUp.visibility == View.VISIBLE && (left > NEXT_UP_MS || nextUpCancelled)) {
             nextUp.visibility = View.GONE
         }
+    }
+
+    private fun setAvailable(v: View, on: Boolean) {
+        v.isEnabled = on
+        v.alpha = if (on) 1f else 0.35f
     }
 
     private fun cancelNextUp() {
@@ -818,7 +831,7 @@ class PlayerActivity : AppCompatActivity(), RemotePlayer {
         showPanel("播放速度", SPEEDS.map { PanelItem(if (it == 1f) "正常（1.0x）" else speedLabel(it), selected = it == speed) }) { i ->
             speed = SPEEDS[i]
             player.setPlaybackSpeed(speed)
-            btnSpeed.text = speedLabel(speed)
+            (btnSpeed as? TextView ?: findViewById(R.id.speedLabel))?.text = speedLabel(speed)
             showBubble(R.drawable.ic_speed, "播放速度 ${speedLabel(speed)}", 1200)
         }
     }
