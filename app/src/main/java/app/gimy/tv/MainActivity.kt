@@ -235,7 +235,8 @@ class MainActivity : AppCompatActivity() {
         swipe.isEnabled = !isTv
 
         fab.visibility = if (isTv) View.GONE else View.VISIBLE
-        fab.setOnClickListener { openMenu() }
+        // Toggles the menu; the icon shows what a tap will do (☰ open / ✕ close).
+        fab.setOnClickListener { if (menuPanel.visibility == View.VISIBLE) closeMenu() else openMenu() }
 
         buildMenu()
         setupWebView()
@@ -1072,12 +1073,22 @@ class MainActivity : AppCompatActivity() {
         menuPanel.bringToFront()
         menuPanel.translationX = -menuPanel.width.toFloat().coerceAtLeast(300f)
         menuPanel.animate().translationX(0f).setDuration(160).start()
+        fab.bringToFront() // stays tappable above the panel
+        setFabIcon(open = true)
         firstMenuRow?.requestFocus() // not the interface switch: OK right away must not switch by accident
     }
 
     private fun closeMenu() {
         menuPanel.visibility = View.GONE
+        setFabIcon(open = false)
         webView.requestFocus()
+    }
+
+    private fun setFabIcon(open: Boolean) {
+        fab.setImageResource(if (open) R.drawable.ic_close else R.drawable.ic_menu)
+        fab.contentDescription = if (open) "關閉選單" else "選單"
+        fab.rotation = if (open) -90f else 90f
+        fab.animate().rotation(0f).setDuration(160).start()
     }
 
     private fun cycleTextZoom() {

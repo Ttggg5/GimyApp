@@ -80,6 +80,18 @@ class ScreensStartTest {
         assertTrue(prefs.getBoolean(BrowseActivity.PREF_NATIVE, false))
     }
 
+    @Test fun webMenuButtonToggles() {
+        val c = Robolectric.buildActivity(MainActivity::class.java).setup()
+        val fab = c.get().findViewById<android.widget.ImageButton>(app.gimy.tv.R.id.fab)
+        val panel = c.get().findViewById<android.view.View>(app.gimy.tv.R.id.menuPanel)
+        fab.performClick()
+        assertEquals(android.view.View.VISIBLE, panel.visibility)
+        assertEquals("關閉選單", fab.contentDescription)
+        fab.performClick()
+        assertEquals(android.view.View.GONE, panel.visibility)
+        assertEquals("選單", fab.contentDescription)
+    }
+
     @Test fun phoneMenuHasNoInterfaceSwitch() {
         // The ⋮ sheet no longer mixes the interface switch with other options.
         val src = java.io.File("src/main/java/app/gimy/tv/browse/BrowseActivities.kt").readText()
