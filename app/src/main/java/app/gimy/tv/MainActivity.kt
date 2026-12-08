@@ -1004,14 +1004,7 @@ class MainActivity : AppCompatActivity() {
     // ---------------------------------------------------------------------
 
     /** Rows of the menu use the app's option style, always dark here. */
-    private val menuContext by lazy {
-        androidx.appcompat.view.ContextThemeWrapper(this, R.style.SheetDialog).apply {
-            applyOverrideConfiguration(android.content.res.Configuration().apply {
-                uiMode = (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK.inv()) or
-                    android.content.res.Configuration.UI_MODE_NIGHT_YES
-            })
-        }
-    }
+    private val menuContext by lazy { OptionSheet.themed(this, forceDark = true) }
 
     private fun buildMenu() {
         findViewById<TextView>(R.id.menuBrand).text = BrowseActivity.brandText(this)

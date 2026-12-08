@@ -78,6 +78,10 @@ android {
         }
     }
 
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -108,6 +112,9 @@ dependencies {
     implementation("io.coil-kt:coil:2.7.0")
 
     testImplementation("junit:junit:4.13.2")
+    // Smoke tests that start the real screens on the JVM (catch startup crashes).
+    testImplementation("org.robolectric:robolectric:4.14.1")
+    testImplementation("androidx.test:core:1.6.1")
     // Real org.json for JVM unit tests (android.jar only has stubs).
     testImplementation("org.json:json:20250517")
 }

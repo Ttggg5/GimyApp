@@ -161,6 +161,7 @@ class BrowseActivity : BaseBrowseActivity() {
     private var home = 0
     private var lastBack = 0L
     private var railExpanded = false
+    private var railLayout = false
     private var pendingSelect: Runnable? = null
 
     private fun phoneDests() = listOf(
@@ -193,35 +194,38 @@ class BrowseActivity : BaseBrowseActivity() {
             return
         }
         setContentView(R.layout.activity_browse)
+        // TV layout (layout-television) has a rail and no app bar. Decide by the
+        // layout that was actually loaded, so code and layout always agree.
+        railLayout = findViewById<View>(R.id.appBar) == null
         applyInsets(findViewById(R.id.root))
         updater = UpdateManager(this)
         nav = findViewById(R.id.nav)
         brand = findViewById(R.id.brand)
         brand.text = brandText(this)
-        dests = if (isTv) tvDests() else phoneDests()
+        dests = if (railLayout) tvDests() else phoneDests()
         home = dests.indexOfFirst { it.label == "首頁" }
 
         dests.forEachIndexed { i, d ->
-            val v = layoutInflater.inflate(if (isTv) R.layout.item_nav_rail else R.layout.item_nav_bottom, nav, false)
+            val v = layoutInflater.inflate(if (railLayout) R.layout.item_nav_rail else R.layout.item_nav_bottom, nav, false)
             v.findViewById<ImageView>(R.id.navIcon).setImageResource(d.icon)
             v.findViewById<TextView>(R.id.navLabel).text = d.label
             v.contentDescription = d.label
             v.setOnClickListener {
                 if (d.action != null) d.action.invoke() else {
                     select(i)
-                    if (isTv) (currentFragment() as? ListFragment)?.focusContent()
+                    if (railLayout) (currentFragment() as? ListFragment)?.focusContent()
                 }
             }
             nav.addView(v)
         }
 
-        if (isTv) setupRail() else {
+        if (railLayout) setupRail() else {
             findViewById<View>(R.id.searchButton).setOnClickListener { startActivity(Intent(this, SearchActivity::class.java)) }
             findViewById<View>(R.id.moreButton).setOnClickListener { showOptions() }
         }
 
         select(savedInstanceState?.getInt("dest") ?: home)
-        if (isTv) nav.getChildAt(current)?.requestFocus()
+        if (railLayout) nav.getChildAt(current)?.requestFocus()
 
         val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
         if (isTv && !prefs.getBoolean(PREF_HELP, false)) {
@@ -327,7 +331,7 @@ class BrowseActivity : BaseBrowseActivity() {
     }
 
     private fun openSearch() {
-        if (!isTv) {
+        if (!railLayout) {
             startActivity(Intent(this, SearchActivity::class.java))
             return
         }
@@ -339,10 +343,10 @@ class BrowseActivity : BaseBrowseActivity() {
     /** Back: content -> navigation (TV) -> home -> exit (press twice). */
     private fun onBack() {
         when {
-            isTv && !inRail(currentFocus) -> nav.getChildAt(current)?.requestFocus()
+            railLayout && !inRail(currentFocus) -> nav.getChildAt(current)?.requestFocus()
             current != home -> {
                 select(home)
-                if (isTv) nav.getChildAt(home)?.requestFocus()
+                if (railLayout) nav.getChildAt(home)?.requestFocus()
             }
             else -> {
                 val now = SystemClock.uptimeMillis()

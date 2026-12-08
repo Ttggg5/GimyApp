@@ -19,6 +19,9 @@ class GimyApplication : Application(), ImageLoaderFactory {
         const val PREF_THEME = "theme" // "system" | "light" | "dark" (phones)
 
         fun isTv(context: Context): Boolean {
+            // Same signal as the "television" resource qualifier (layout-television).
+            val type = context.resources.configuration.uiMode and Configuration.UI_MODE_TYPE_MASK
+            if (type == Configuration.UI_MODE_TYPE_TELEVISION) return true
             val ui = context.getSystemService(UI_MODE_SERVICE) as? UiModeManager
             if (ui?.currentModeType == Configuration.UI_MODE_TYPE_TELEVISION) return true
             val pm = context.packageManager

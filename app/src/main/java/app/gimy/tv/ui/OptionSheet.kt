@@ -202,7 +202,12 @@ object OptionSheet {
         return dialog
     }
 
-    private fun themed(context: Context, forceDark: Boolean): Context {
+    /**
+     * The sheet theme, optionally forced dark. The override must be applied
+     * before anything reads the wrapper's resources, so the current night
+     * mode is read from [context], not from the wrapper.
+     */
+    fun themed(context: Context, forceDark: Boolean): Context {
         val ctx = ContextThemeWrapper(context, R.style.SheetDialog)
         if (forceDark) {
             ctx.applyOverrideConfiguration(Configuration().apply {
