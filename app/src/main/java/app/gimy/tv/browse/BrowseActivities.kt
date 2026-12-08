@@ -15,10 +15,14 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.speech.RecognizerIntent
+import android.text.SpannableString
+import android.text.Spanned
+import android.text.style.ForegroundColorSpan
 import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
+import android.widget.ImageView
 import android.webkit.CookieManager
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
@@ -35,6 +39,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updatePadding
 import androidx.fragment.app.Fragment
 import app.gimy.tv.AppUa
+import app.gimy.tv.GimyApplication
 import app.gimy.tv.MainActivity
 import app.gimy.tv.R
 import app.gimy.tv.UpdateManager
@@ -71,12 +76,7 @@ abstract class BaseBrowseActivity : AppCompatActivity(), BrowseHost {
             if (!text.isNullOrBlank()) cb?.invoke(text)
         }
 
-    protected val isTv: Boolean by lazy {
-        val ui = getSystemService(UI_MODE_SERVICE) as? UiModeManager
-        ui?.currentModeType == Configuration.UI_MODE_TYPE_TELEVISION ||
-            packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK) ||
-            !packageManager.hasSystemFeature(PackageManager.FEATURE_TOUCHSCREEN)
-    }
+    protected val isTv: Boolean by lazy { GimyApplication.isTv(this) }
 
     /** Edge-to-edge with padding for the system bars. */
     protected fun applyInsets(root: View) {
@@ -129,7 +129,10 @@ abstract class BaseBrowseActivity : AppCompatActivity(), BrowseHost {
     }
 }
 
-/** The native home: tabs for home, categories, ranking, search, history. */
+/**
+ * The native home. Phone: app bar (search, menu), content and bottom navigation.
+ * TV: a navigation rail on the left that expands while it has focus.
+ */
 class BrowseActivity : BaseBrowseActivity() {
 
     companion object {
@@ -139,24 +142,45 @@ class BrowseActivity : BaseBrowseActivity() {
 
         fun nativeEnabled(context: Context) =
             context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(PREF_NATIVE, true)
+
+        /** "劇迷 Gimy" with the brand part in the accent colour. */
+        fun brandText(context: Context): CharSequence =
+            SpannableString("劇迷 Gimy").apply {
+                setSpan(ForegroundColorSpan(context.getColor(R.color.accent)), 3, 7, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            }
     }
 
-    private data class Tab(val name: String, val make: (() -> Fragment)?, val action: (() -> Unit)? = null)
+    private data class Dest(val label: String, val icon: Int, val make: (() -> Fragment)?, val action: (() -> Unit)? = null)
 
-    private lateinit var tabsView: LinearLayout
+    private lateinit var nav: LinearLayout
+    private lateinit var brand: TextView
     private lateinit var updater: UpdateManager
+    private lateinit var dests: List<Dest>
     private val handler = Handler(Looper.getMainLooper())
     private var current = -1
+    private var home = 0
     private var lastBack = 0L
+    private var railExpanded = false
+    private var pendingSelect: Runnable? = null
 
-    private val tabs: List<Tab> by lazy {
-        listOf(
-            Tab("首頁", { RowsFragment.of(BrowseParser.SITE + "/", withHistory = true) }),
-        ) + BrowseParser.CATEGORIES.map { (id, name) -> Tab(name, { GridFragment.of(BrowseParser.allUrl(id)) }) } + listOf(
-            Tab("排行", { RowsFragment.of(BrowseParser.SITE + "/label/top.html", withHistory = false) }),
-            Tab("搜尋", { SearchFragment() }),
-            Tab("紀錄", { HistoryFragment() }),
-            Tab("⋯", null) { showOptions() },
+    private fun phoneDests() = listOf(
+        Dest("首頁", R.drawable.ic_home, { HomeFragment() }),
+        Dest("分類", R.drawable.ic_category, { GridFragment.of(BrowseParser.allUrl(BrowseParser.CATEGORIES[0].first), categories = true) }),
+        Dest("排行", R.drawable.ic_rank, { RankingFragment() }),
+        Dest("紀錄", R.drawable.ic_history, { HistoryFragment() }),
+    )
+
+    private fun tvDests(): List<Dest> {
+        val icons = mapOf(2 to R.drawable.ic_tv, 1 to R.drawable.ic_movie, 4 to R.drawable.ic_anime, 29 to R.drawable.ic_variety)
+        return listOf(
+            Dest("搜尋", R.drawable.ic_search, { SearchFragment.of() }),
+            Dest("首頁", R.drawable.ic_home, { HomeFragment() }),
+        ) + BrowseParser.CATEGORIES.map { (id, name) ->
+            Dest(name, icons[id] ?: R.drawable.ic_category, { GridFragment.of(BrowseParser.allUrl(id)) })
+        } + listOf(
+            Dest("排行", R.drawable.ic_rank, { RowsFragment.of(BrowseParser.SITE + "/label/top.html") }),
+            Dest("紀錄", R.drawable.ic_history, { HistoryFragment() }),
+            Dest("更多", R.drawable.ic_more_horiz, null) { showOptions() },
         )
     }
 
@@ -171,16 +195,33 @@ class BrowseActivity : BaseBrowseActivity() {
         setContentView(R.layout.activity_browse)
         applyInsets(findViewById(R.id.root))
         updater = UpdateManager(this)
-        tabsView = findViewById(R.id.tabs)
+        nav = findViewById(R.id.nav)
+        brand = findViewById(R.id.brand)
+        brand.text = brandText(this)
+        dests = if (isTv) tvDests() else phoneDests()
+        home = dests.indexOfFirst { it.label == "首頁" }
 
-        tabs.forEachIndexed { i, tab ->
-            val v = layoutInflater.inflate(R.layout.item_tab, tabsView, false) as TextView
-            v.text = tab.name
-            v.setOnClickListener { if (tab.action != null) tab.action.invoke() else select(i) }
-            tabsView.addView(v)
+        dests.forEachIndexed { i, d ->
+            val v = layoutInflater.inflate(if (isTv) R.layout.item_nav_rail else R.layout.item_nav_bottom, nav, false)
+            v.findViewById<ImageView>(R.id.navIcon).setImageResource(d.icon)
+            v.findViewById<TextView>(R.id.navLabel).text = d.label
+            v.contentDescription = d.label
+            v.setOnClickListener {
+                if (d.action != null) d.action.invoke() else {
+                    select(i)
+                    if (isTv) (currentFragment() as? ListFragment)?.focusContent()
+                }
+            }
+            nav.addView(v)
         }
-        select(savedInstanceState?.getInt("tab") ?: 0)
-        tabsView.getChildAt(current)?.requestFocus()
+
+        if (isTv) setupRail() else {
+            findViewById<View>(R.id.searchButton).setOnClickListener { startActivity(Intent(this, SearchActivity::class.java)) }
+            findViewById<View>(R.id.moreButton).setOnClickListener { showOptions() }
+        }
+
+        select(savedInstanceState?.getInt("dest") ?: home)
+        if (isTv) nav.getChildAt(current)?.requestFocus()
 
         val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
         if (isTv && !prefs.getBoolean(PREF_HELP, false)) {
@@ -198,7 +239,7 @@ class BrowseActivity : BaseBrowseActivity() {
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
-        outState.putInt("tab", current)
+        outState.putInt("dest", current)
     }
 
     override fun onDestroy() {
@@ -207,19 +248,63 @@ class BrowseActivity : BaseBrowseActivity() {
     }
 
     private fun select(index: Int) {
-        if (index == current || tabs[index].make == null) return
+        if (index == current || dests[index].make == null) return
         val fm = supportFragmentManager
         val tx = fm.beginTransaction()
-        fm.findFragmentByTag("tab$current")?.let { tx.hide(it) }
-        val existing = fm.findFragmentByTag("tab$index")
-        if (existing != null) tx.show(existing) else tx.add(R.id.content, tabs[index].make!!.invoke(), "tab$index")
+        fm.findFragmentByTag("dest$current")?.let { tx.hide(it) }
+        val existing = fm.findFragmentByTag("dest$index")
+        if (existing != null) tx.show(existing) else tx.add(R.id.content, dests[index].make!!.invoke(), "dest$index")
         tx.commitNow()
         current = index
-        for (i in 0 until tabsView.childCount) tabsView.getChildAt(i).isSelected = i == index
-        (fm.findFragmentByTag("tab$index") as? SearchFragment)?.focusInput()
+        for (i in 0 until nav.childCount) nav.getChildAt(i).isSelected = i == index
     }
 
-    private fun currentFragment() = supportFragmentManager.findFragmentByTag("tab$current")
+    private fun currentFragment() = supportFragmentManager.findFragmentByTag("dest$current")
+
+    private fun inRail(v: View?): Boolean {
+        var p: View? = v
+        while (p != null) {
+            if (p === nav) return true
+            p = p.parent as? View
+        }
+        return false
+    }
+
+    /** TV rail: expands while focused, enters at the current item, switches content as focus moves. */
+    private fun setupRail() {
+        window.decorView.viewTreeObserver.addOnGlobalFocusChangeListener { old, new ->
+            val nowIn = inRail(new)
+            if (nowIn && !inRail(old) && old != null) {
+                // Coming from the content: land on the current section, not the nearest item.
+                val cur = nav.getChildAt(current)
+                if (new !== cur) {
+                    cur?.requestFocus()
+                    return@addOnGlobalFocusChangeListener
+                }
+            }
+            if (nowIn != railExpanded) setRailExpanded(nowIn)
+            pendingSelect?.let { handler.removeCallbacks(it) }
+            if (nowIn) {
+                val i = nav.indexOfChild(new)
+                if (i >= 0 && i != current && dests[i].make != null) {
+                    pendingSelect = Runnable { if (nav.getChildAt(i)?.isFocused == true) select(i) }
+                    handler.postDelayed(pendingSelect!!, 400)
+                }
+            }
+        }
+        setRailExpanded(false)
+    }
+
+    private fun setRailExpanded(expanded: Boolean) {
+        railExpanded = expanded
+        nav.layoutParams = nav.layoutParams.apply {
+            width = resources.getDimensionPixelSize(if (expanded) R.dimen.rail_expanded else R.dimen.rail_collapsed)
+        }
+        nav.setBackgroundColor(if (expanded) getColor(R.color.surface) else 0)
+        for (i in 0 until nav.childCount) {
+            nav.getChildAt(i).findViewById<View>(R.id.navLabel).visibility = if (expanded) View.VISIBLE else View.GONE
+        }
+    }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         when (event.keyCode) {
@@ -234,22 +319,30 @@ class BrowseActivity : BaseBrowseActivity() {
             }
 
             KeyEvent.KEYCODE_SEARCH -> {
-                if (event.action == KeyEvent.ACTION_UP) select(tabs.indexOfFirst { it.name == "搜尋" })
+                if (event.action == KeyEvent.ACTION_UP) openSearch()
                 return true
             }
         }
         return super.dispatchKeyEvent(event)
     }
 
-    /** Back: content -> tab bar -> home tab -> exit (press twice). */
+    private fun openSearch() {
+        if (!isTv) {
+            startActivity(Intent(this, SearchActivity::class.java))
+            return
+        }
+        val i = dests.indexOfFirst { it.label == "搜尋" }
+        select(i)
+        (currentFragment() as? SearchFragment)?.focusInput(showKeyboard = true)
+    }
+
+    /** Back: content -> navigation (TV) -> home -> exit (press twice). */
     private fun onBack() {
-        val focus = currentFocus
-        val inTabs = focus != null && focus.parent === tabsView
         when {
-            isTv && !inTabs -> tabsView.getChildAt(current)?.requestFocus()
-            current != 0 -> {
-                select(0)
-                tabsView.getChildAt(0)?.requestFocus()
+            isTv && !inRail(currentFocus) -> nav.getChildAt(current)?.requestFocus()
+            current != home -> {
+                select(home)
+                if (isTv) nav.getChildAt(home)?.requestFocus()
             }
             else -> {
                 val now = SystemClock.uptimeMillis()
@@ -263,38 +356,58 @@ class BrowseActivity : BaseBrowseActivity() {
     }
 
     private fun showOptions() {
-        val items = listOf<Pair<String, () -> Unit>>(
-            "🌐  網頁版" to { startActivity(Intent(this, MainActivity::class.java)) },
-            "⬆  檢查更新（v${updater.currentVersion}）" to { updater.checkNow() },
-            "❓  操作說明" to { showHelp() },
-            "↩  改用網頁版介面（不用原生畫面）" to {
-                getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(PREF_NATIVE, false).apply()
-                startActivity(Intent(this, MainActivity::class.java))
-                finish()
-            },
-            "✖  離開" to { finish() },
-        )
+        val items = ArrayList<Pair<String, () -> Unit>>()
+        items += "🌐  網頁版" to { startActivity(Intent(this, MainActivity::class.java)) }
+        if (!isTv) items += "🎨  外觀（${themeName()}）" to { chooseTheme() }
+        items += "⬆  檢查更新（v${updater.currentVersion}）" to { updater.checkNow() }
+        items += "❓  操作說明" to { showHelp() }
+        items += "↩  改用網頁版介面" to {
+            getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(PREF_NATIVE, false).apply()
+            startActivity(Intent(this, MainActivity::class.java))
+            finish()
+        }
+        items += "✖  離開" to { finish() }
         AlertDialog.Builder(this)
             .setItems(items.map { it.first }.toTypedArray()) { _, i -> items[i].second() }
             .show()
     }
 
+    private val themes = listOf("system" to "跟隨系統", "light" to "淺色", "dark" to "深色")
+
+    private fun themeName(): String {
+        val v = getSharedPreferences(PREFS, MODE_PRIVATE).getString(GimyApplication.PREF_THEME, "system")
+        return themes.firstOrNull { it.first == v }?.second ?: "跟隨系統"
+    }
+
+    private fun chooseTheme() {
+        val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
+        val cur = themes.indexOfFirst { it.first == prefs.getString(GimyApplication.PREF_THEME, "system") }
+        AlertDialog.Builder(this)
+            .setTitle("外觀")
+            .setSingleChoiceItems(themes.map { it.second }.toTypedArray(), cur) { d, i ->
+                d.dismiss()
+                prefs.edit().putString(GimyApplication.PREF_THEME, themes[i].first).apply()
+                GimyApplication.applyTheme(this) // recreates the screens in the new theme
+            }
+            .show()
+    }
+
     private fun showHelp() {
         val text = if (isTv) """
-            • 上方是分頁：首頁、各分類、排行、搜尋、紀錄
-            • 方向鍵移動，確認鍵打開影片；返回鍵回到上方分頁
-            • 分類頁上方的按鈕可以篩選地區、年份、排序
-            • 影片介紹頁按「播放」或任一集直接播放，會記住看到哪裡
-            • 選單鍵或「⋯」：網頁版、檢查更新、改用網頁版介面
+            • 左邊是選單：搜尋、首頁、各分類、排行、紀錄、更多
+            • 方向鍵移動，確認鍵打開影片；返回鍵回到左邊選單
+            • 首頁上方會顯示目前選到的影片資訊
+            • 分類頁上方的按鈕可以篩選類型、地區、年份、排序
+            • 影片頁按「播放」或任一集直接播放，會記住看到哪裡
 
             播放時
             • 左 / 右：快退 / 快進（按住加速），確認鍵：暫停 / 播放
             • 上：換線路、選集；長按確認鍵：選單；返回鍵：離開
         """.trimIndent() else """
-            • 上方分頁：首頁、各分類、排行、搜尋、紀錄
+            • 下方：首頁、分類、排行、紀錄
+            • 右上角：搜尋，以及「⋮」選單（網頁版、外觀、檢查更新）
             • 點海報打開影片介紹，按「播放」或任一集直接播放
             • 分類頁上方的按鈕可以篩選
-            • 「⋯」：網頁版、檢查更新、改用網頁版介面
         """.trimIndent()
         AlertDialog.Builder(this).setTitle("操作說明").setMessage(text).setPositiveButton("知道了", null).show()
     }
@@ -312,10 +425,30 @@ class ListingActivity : BaseBrowseActivity() {
         setContentView(R.layout.activity_listing)
         applyInsets(findViewById(R.id.root))
         findViewById<TextView>(R.id.title).text = intent.getStringExtra("title").orEmpty()
+        findViewById<View>(R.id.back).apply {
+            visibility = if (isTv) View.GONE else View.VISIBLE
+            setOnClickListener { finish() }
+        }
         if (savedInstanceState == null) {
             supportFragmentManager.beginTransaction()
                 .add(R.id.content, GridFragment.of(intent.getStringExtra("url")!!), "grid")
                 .commitNow()
+        }
+    }
+}
+
+/** Phone search screen (on TV search is a section of the home screen). */
+class SearchActivity : BaseBrowseActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContentView(R.layout.activity_listing)
+        applyInsets(findViewById(R.id.root))
+        findViewById<TextView>(R.id.title).text = "搜尋"
+        findViewById<View>(R.id.back).setOnClickListener { finish() }
+        if (savedInstanceState == null) {
+            val f = SearchFragment.of(intent.getStringExtra("q"))
+            supportFragmentManager.beginTransaction().add(R.id.content, f, "search").commitNow()
+            f.focusInput(showKeyboard = intent.getStringExtra("q").isNullOrBlank())
         }
     }
 }

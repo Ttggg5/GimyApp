@@ -1,13 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Chips: filters, category chips, buttons in the search bar. -->
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:state_focused="true">
-        <shape><solid android:color="#FFC107" /><corners android:radius="20dp" /></shape>
+        <shape><solid android:color="@color/focus_bg" /><corners android:radius="@dimen/chip_radius" /></shape>
     </item>
     <item android:state_selected="true">
-        <shape><solid android:color="#33FFC107" /><corners android:radius="20dp" /></shape>
+        <shape><solid android:color="@color/selected_bg" /><corners android:radius="@dimen/chip_radius" /></shape>
     </item>
     <item android:state_pressed="true">
-        <shape><solid android:color="#22FFFFFF" /><corners android:radius="20dp" /></shape>
+        <shape><solid android:color="@color/surface_variant" /><corners android:radius="@dimen/chip_radius" /></shape>
     </item>
-    <item><shape><solid android:color="#00000000" /></shape></item>
+    <item>
+        <shape><solid android:color="@color/surface" /><corners android:radius="@dimen/chip_radius" /></shape>
+    </item>
 </selector>

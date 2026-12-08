@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:paddingStart="@dimen/screen_padding"
+    android:paddingTop="18dp"
+    android:paddingEnd="8dp"
+    android:paddingBottom="4dp">
+
+    <TextView
+        android:id="@+id/sectionTitle"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:textColor="@color/text_primary"
+        android:textSize="@dimen/row_title"
+        android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/sectionMore"
+        android:layout_width="wrap_content"
+        android:layout_height="36dp"
+        android:background="@drawable/nav_item_bg"
+        android:clickable="true"
+        android:focusable="true"
+        android:gravity="center"
+        android:paddingHorizontal="8dp"
+        android:text="更多 ›"
+        android:textColor="@color/text_secondary"
+        android:textSize="14sp" />
+</LinearLayout>

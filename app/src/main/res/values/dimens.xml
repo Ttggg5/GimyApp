@@ -11,4 +11,10 @@
     <dimen name="row_padding">10dp</dimen>
     <dimen name="row_title">17sp</dimen>
     <dimen name="tab_text">16sp</dimen>
+    <dimen name="chip_radius">8dp</dimen>
+    <dimen name="button_radius">20dp</dimen>
+    <dimen name="card_radius">8dp</dimen>
+    <dimen name="rail_collapsed">72dp</dimen>
+    <dimen name="rail_expanded">220dp</dimen>
+    <dimen name="hero_h">200dp</dimen>
 </resources>

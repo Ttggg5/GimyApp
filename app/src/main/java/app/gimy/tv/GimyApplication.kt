@@ -1,7 +1,11 @@
 package app.gimy.tv
 
 import android.app.Application
+import android.app.UiModeManager
 import android.content.Context
+import android.content.pm.PackageManager
+import android.content.res.Configuration
+import androidx.appcompat.app.AppCompatDelegate
 import android.webkit.WebSettings
 import coil.ImageLoader
 import coil.ImageLoaderFactory
@@ -10,6 +14,34 @@ import coil.memory.MemoryCache
 import okhttp3.OkHttpClient
 
 class GimyApplication : Application(), ImageLoaderFactory {
+
+    companion object {
+        const val PREF_THEME = "theme" // "system" | "light" | "dark" (phones)
+
+        fun isTv(context: Context): Boolean {
+            val ui = context.getSystemService(UI_MODE_SERVICE) as? UiModeManager
+            if (ui?.currentModeType == Configuration.UI_MODE_TYPE_TELEVISION) return true
+            val pm = context.packageManager
+            return pm.hasSystemFeature(PackageManager.FEATURE_LEANBACK) ||
+                !pm.hasSystemFeature(PackageManager.FEATURE_TOUCHSCREEN)
+        }
+
+        /** TV is always dark; phones follow the system unless the user picked a theme. */
+        fun applyTheme(context: Context) {
+            val mode = if (isTv(context)) AppCompatDelegate.MODE_NIGHT_YES
+            else when (context.getSharedPreferences("gimy", MODE_PRIVATE).getString(PREF_THEME, "system")) {
+                "light" -> AppCompatDelegate.MODE_NIGHT_NO
+                "dark" -> AppCompatDelegate.MODE_NIGHT_YES
+                else -> AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
+            }
+            AppCompatDelegate.setDefaultNightMode(mode)
+        }
+    }
+
+    override fun onCreate() {
+        super.onCreate()
+        applyTheme(this)
+    }
 
     /** Posters: same User-Agent as everything else, with memory and disk caches. */
     override fun newImageLoader(): ImageLoader {

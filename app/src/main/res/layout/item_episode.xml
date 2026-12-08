@@ -10,5 +10,5 @@
     android:gravity="center"
     android:paddingHorizontal="8dp"
     android:singleLine="true"
-    android:textColor="@color/on_focus_text"
+    android:textColor="@color/episode_text"
     android:textSize="15sp" />

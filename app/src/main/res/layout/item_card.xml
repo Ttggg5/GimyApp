@@ -31,7 +31,7 @@
             android:gravity="center"
             android:paddingHorizontal="6dp"
             android:paddingVertical="2dp"
-            android:textColor="#000000"
+            android:textColor="@color/on_accent"
             android:textSize="16sp"
             android:textStyle="bold"
             android:visibility="gone" />
@@ -47,7 +47,7 @@
             android:maxLines="1"
             android:paddingHorizontal="6dp"
             android:paddingVertical="2dp"
-            android:textColor="@android:color/white"
+            android:textColor="@color/badge_text"
             android:textSize="11sp" />
     </FrameLayout>
 
@@ -62,4 +62,14 @@
         android:minLines="2"
         android:textColor="@color/card_title"
         android:textSize="@dimen/card_text" />
+
+    <TextView
+        android:id="@+id/meta"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:textColor="@color/text_secondary"
+        android:textSize="12sp"
+        android:visibility="gone" />
 </LinearLayout>

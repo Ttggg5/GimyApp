@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Phone, dark theme. -->
+<resources>
+    <color name="bg">#0F0F0F</color>
+    <color name="surface">#272727</color>
+    <color name="surface_variant">#3F3F3F</color>
+    <color name="text_primary">#F1F1F1</color>
+    <color name="text_secondary">#AAAAAA</color>
+    <color name="divider">#3F3F3F</color>
+    <color name="accent">#FF5252</color>
+    <color name="on_accent">#FFFFFF</color>
+    <color name="pressed">#26FFFFFF</color>
+    <color name="selected_bg">#F1F1F1</color>
+    <color name="selected_text">#0F0F0F</color>
+    <color name="focus_bg">#F1F1F1</color>
+    <color name="on_focus">#0F0F0F</color>
+    <color name="focus_ring">#FFFFFF</color>
+    <color name="btn_bg">#F1F1F1</color>
+    <color name="btn_text">#0F0F0F</color>
+    <color name="btn_pressed">#CCCCCC</color>
+    <color name="badge_bg">#CC000000</color>
+    <color name="badge_text">#FFFFFF</color>
+    <color name="scrim_start">#660F0F0F</color>
+    <color name="scrim_center">#E60F0F0F</color>
+    <color name="scrim_end">#FF0F0F0F</color>
+</resources>

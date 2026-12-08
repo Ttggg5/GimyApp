@@ -3,7 +3,7 @@
     android:id="@+id/root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#101418">
+    android:background="@color/bg">
 
     <!-- Poster as a dimmed backdrop. -->
     <ImageView
@@ -60,7 +60,7 @@
                         android:id="@+id/title"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:textColor="@android:color/white"
+                        android:textColor="@color/text_primary"
                         android:textSize="@dimen/detail_title"
                         android:textStyle="bold" />
 
@@ -69,7 +69,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="6dp"
-                        android:textColor="#FFC107"
+                        android:textColor="@color/text_secondary"
                         android:textSize="15sp" />
 
                     <TextView
@@ -80,7 +80,7 @@
                         android:ellipsize="end"
                         android:lineSpacingExtra="2dp"
                         android:maxLines="3"
-                        android:textColor="#CCFFFFFF"
+                        android:textColor="@color/text_secondary"
                         android:textSize="14sp" />
 
                     <TextView
@@ -91,7 +91,7 @@
                         android:ellipsize="end"
                         android:lineSpacingExtra="3dp"
                         android:maxLines="4"
-                        android:textColor="#E6FFFFFF"
+                        android:textColor="@color/text_primary"
                         android:textSize="15sp" />
 
                     <!-- On narrow screens DetailView moves this row below the poster. -->
@@ -109,7 +109,7 @@
 
                         <Button
                             android:id="@+id/web"
-                            style="@style/PrimaryButton"
+                            style="@style/SecondaryButton"
                             android:layout_marginStart="12dp"
                             android:text="網頁版" />
                     </LinearLayout>
@@ -122,7 +122,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="24dp"
                 android:text="選集"
-                android:textColor="@android:color/white"
+                android:textColor="@color/text_primary"
                 android:textSize="18sp"
                 android:textStyle="bold" />
 
@@ -147,7 +147,7 @@
             android:id="@+id/progress"
             android:layout_width="48dp"
             android:layout_height="48dp"
-            android:indeterminateTint="#FFC107" />
+            android:indeterminateTint="@color/accent" />
 
         <TextView
             android:id="@+id/stateText"
@@ -155,7 +155,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
             android:gravity="center"
-            android:textColor="@android:color/white"
+            android:textColor="@color/text_primary"
             android:textSize="16sp" />
 
         <LinearLayout
@@ -173,7 +173,7 @@
 
             <Button
                 android:id="@+id/stateWeb"
-                style="@style/PrimaryButton"
+                style="@style/SecondaryButton"
                 android:layout_marginStart="12dp"
                 android:text="網頁版" />
         </LinearLayout>

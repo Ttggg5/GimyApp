@@ -1,6 +1,7 @@
 package app.gimy.tv.browse
 
 import android.app.AlertDialog
+import android.graphics.Rect
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -13,6 +14,8 @@ import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.Button
 import android.widget.EditText
+import android.widget.ImageButton
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
@@ -22,8 +25,10 @@ import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import app.gimy.tv.AppUa
+import app.gimy.tv.GimyApplication
 import app.gimy.tv.R
 import app.gimy.tv.player.PlaybackStore
+import coil.load
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 
@@ -38,10 +43,12 @@ interface BrowseHost {
     fun voiceAvailable(): Boolean
 }
 
-/** A list screen: optional header, a RecyclerView and a loading / error / empty state. */
+/** A list screen: optional header and chips, a RecyclerView and a loading / error / empty state. */
 abstract class ListFragment : Fragment(R.layout.fragment_list) {
     protected lateinit var list: RecyclerView
     protected lateinit var header: LinearLayout
+    protected lateinit var chipsScroll: View
+    protected lateinit var chips: LinearLayout
     private lateinit var state: View
     private lateinit var stateProgress: View
     private lateinit var stateText: TextView
@@ -49,6 +56,7 @@ abstract class ListFragment : Fragment(R.layout.fragment_list) {
 
     protected val host: BrowseHost get() = requireActivity() as BrowseHost
     protected val client: BrowseClient by lazy { BrowseClient(AppUa.get(requireContext())) }
+    protected val isTv: Boolean get() = GimyApplication.isTv(requireContext())
     protected val main = Handler(Looper.getMainLooper())
     private var io: ExecutorService = Executors.newSingleThreadExecutor()
     private var generation = 0
@@ -56,6 +64,8 @@ abstract class ListFragment : Fragment(R.layout.fragment_list) {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         list = view.findViewById(R.id.list)
         header = view.findViewById(R.id.header)
+        chipsScroll = view.findViewById(R.id.chipsScroll)
+        chips = view.findViewById(R.id.chips)
         state = view.findViewById(R.id.state)
         stateProgress = view.findViewById(R.id.stateProgress)
         stateText = view.findViewById(R.id.stateText)
@@ -75,10 +85,7 @@ abstract class ListFragment : Fragment(R.layout.fragment_list) {
         super.onDestroy()
     }
 
-    /**
-     * Runs [work] in the background. With [replace], results of earlier
-     * replacing calls are dropped (a newer load superseded them).
-     */
+    /** Runs [work] in the background. With [replace], results of earlier replacing calls are dropped. */
     protected fun <T> background(replace: Boolean, work: () -> T, done: (Result<T>) -> Unit) {
         val gen = if (replace) ++generation else generation
         io.execute {
@@ -108,9 +115,37 @@ abstract class ListFragment : Fragment(R.layout.fragment_list) {
 
     protected fun errorText(e: Throwable): String = e.message ?: e.javaClass.simpleName
 
-    /** First focusable item of the list, for the remote. */
+    /** A chip (filters, categories, buttons). */
+    protected fun chip(parent: ViewGroup, label: String, selected: Boolean = false, onClick: () -> Unit): TextView {
+        val c = layoutInflater.inflate(R.layout.item_tab, parent, false) as TextView
+        c.text = label
+        c.isSelected = selected
+        c.setOnClickListener { onClick() }
+        parent.addView(c)
+        return c
+    }
+
+    /** Grid columns that fit the list width. */
+    protected fun gridSpans(width: Int): Int {
+        val cardW = resources.getDimensionPixelSize(R.dimen.card_w)
+        val avail = width - list.paddingLeft - list.paddingRight
+        return (avail / cardW).coerceIn(2, 10)
+    }
+
+    protected fun applyGridPadding() {
+        val pad = resources.getDimensionPixelSize(R.dimen.row_padding)
+        list.setPadding(pad, list.paddingTop, pad, list.paddingBottom)
+    }
+
+    /** History entries as cards (newest first). */
+    protected fun historyCards(limit: Int = Int.MAX_VALUE): List<Card> =
+        PlaybackStore(requireContext()).history().take(limit).map {
+            Card(it.title, it.episodeUrl, it.poster, "看到 ${it.episodeName}".takeIf { _ -> it.episodeName.isNotBlank() } ?: "", "")
+        }
+
+    /** First focusable view in the list (for the remote). */
     fun focusContent(): Boolean {
-        if (!::list.isInitialized) return false
+        if (view == null) return false
         val first = list.getChildAt(0) ?: return false
         return findFocusable(first)?.requestFocus() ?: false
     }
@@ -122,40 +157,52 @@ abstract class ListFragment : Fragment(R.layout.fragment_list) {
     }
 }
 
-/** Rows of posters: the home page (with "continue watching") and the ranking. */
-class RowsFragment : ListFragment() {
-    companion object {
-        fun of(url: String, withHistory: Boolean) = RowsFragment().apply {
-            arguments = bundleOf("url" to url, "history" to withHistory)
-        }
-    }
-
-    private val url get() = requireArguments().getString("url")!!
-    private val withHistory get() = requireArguments().getBoolean("history")
+/**
+ * Home. TV: a hero with the focused poster's details above rows of posters.
+ * Phone: sections as short 3-column grids with "更多 ›", like the site's mobile page.
+ * Both start with "繼續觀看".
+ */
+class HomeFragment : ListFragment() {
     private var sections: List<Section>? = null
     private var historyKey = ""
-    private lateinit var adapter: RowsAdapter
+    private var rows: RowsAdapter? = null
+    private var grid: SectionGridAdapter? = null
+    private var hero: View? = null
+    private var pendingHero: Runnable? = null
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
-        adapter = RowsAdapter(
-            onClick = { host.openCard(it) },
-            onMore = { s -> s.moreUrl?.let { host.openListing(s.title, BrowseParser.listingUrl(it)) } },
-        )
-        list.layoutManager = LinearLayoutManager(requireContext())
-        list.adapter = adapter
+        val more = { s: Section -> s.moreUrl?.let { host.openListing(s.title, BrowseParser.listingUrl(it)) }; Unit }
+        if (isTv) {
+            val h = layoutInflater.inflate(R.layout.view_hero, header, false)
+            header.setPadding(0, 0, 0, 0)
+            header.addView(h, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, resources.getDimensionPixelSize(R.dimen.hero_h)))
+            header.visibility = View.VISIBLE
+            hero = h
+            rows = RowsAdapter(onClick = { host.openCard(it) }, onMore = more, onFocus = { showHero(it) })
+            list.layoutManager = LinearLayoutManager(requireContext())
+            list.adapter = rows
+        } else {
+            val columns = 3
+            grid = SectionGridAdapter(columns, perSection = 6, onClick = { host.openCard(it) }, onMore = more)
+            list.layoutManager = GridLayoutManager(requireContext(), columns).apply { spanSizeLookup = grid!!.spanLookup }
+            list.adapter = grid
+            list.addItemDecoration(edgeDecoration(columns))
+        }
         if (sections == null) load() else render()
     }
 
     override fun onResume() {
         super.onResume()
-        // Coming back from the player: the "continue watching" row may have changed.
-        if (withHistory && sections != null && historyKey != currentHistoryKey()) render()
+        // Back from the player: "continue watching" may have changed.
+        if (sections != null && historyKey != historyKey()) render()
     }
+
+    private fun historyKey() = PlaybackStore(requireContext()).history().take(20).joinToString { "${it.vodId}:${it.episodeUrl}" }
 
     private fun load() {
         showLoading()
-        background(true, { client.load(url) }) { r ->
+        background(true, { client.load(BrowseParser.SITE + "/") }) { r ->
             r.fold(
                 onSuccess = { page ->
                     sections = page.sections.filter { it.items.isNotEmpty() }
@@ -167,28 +214,134 @@ class RowsFragment : ListFragment() {
         }
     }
 
-    private fun currentHistoryKey() =
-        if (withHistory) PlaybackStore(requireContext()).history().take(20).joinToString { "${it.vodId}:${it.episodeUrl}" } else ""
-
     private fun render() {
-        val rows = ArrayList<Section>()
-        if (withHistory) {
-            historyKey = currentHistoryKey()
-            val cards = PlaybackStore(requireContext()).history().take(20).map {
-                Card(it.title, it.episodeUrl, it.poster, it.episodeName, "")
-            }
-            if (cards.isNotEmpty()) rows += Section("繼續觀看", null, cards)
-        }
-        rows += sections.orEmpty()
+        historyKey = historyKey()
+        val cont = historyCards(20).takeIf { it.isNotEmpty() }?.let { listOf(Section("繼續觀看", null, it)) }.orEmpty()
         hideState()
-        adapter.submit(rows)
+        rows?.submit(cont + sections.orEmpty())
+        grid?.submit(cont, sections.orEmpty())
+        if (hero != null) (cont + sections.orEmpty()).firstOrNull()?.items?.firstOrNull()?.let { showHero(it, now = true) }
+    }
+
+    /** Updates the TV hero shortly after focus settles (moving fast through a row stays smooth). */
+    private fun showHero(card: Card, now: Boolean = false) {
+        val h = hero ?: return
+        pendingHero?.let { main.removeCallbacks(it) }
+        val apply = Runnable {
+            h.findViewById<TextView>(R.id.heroTitle).text = card.title
+            h.findViewById<TextView>(R.id.heroBadge).apply {
+                text = card.badge
+                visibility = if (card.badge.isBlank()) View.GONE else View.VISIBLE
+            }
+            h.findViewById<TextView>(R.id.heroMeta).text = card.meta
+            card.poster?.let { h.findViewById<ImageView>(R.id.heroImage).load(it) { crossfade(true) } }
+        }
+        if (now) apply.run() else {
+            pendingHero = apply
+            main.postDelayed(apply, 250)
+        }
+    }
+
+    /**
+     * Side margins for the grid posters (posters have their own inner padding),
+     * split so that every column keeps the same width.
+     */
+    private fun edgeDecoration(columns: Int) = object : RecyclerView.ItemDecoration() {
+        val edge = resources.getDimensionPixelSize(R.dimen.row_padding)
+        override fun getItemOffsets(out: Rect, v: View, parent: RecyclerView, s: RecyclerView.State) {
+            val lp = v.layoutParams as? GridLayoutManager.LayoutParams ?: return
+            if (lp.spanSize != 1) return
+            val i = lp.spanIndex
+            out.left = edge - i * 2 * edge / columns
+            out.right = (i + 1) * 2 * edge / columns - edge
+        }
     }
 }
 
-/** A pageable grid of posters with the site's filters (category tabs, "more" pages). */
+/** TV ranking: one row per category with rank numbers. */
+class RowsFragment : ListFragment() {
+    companion object {
+        fun of(url: String) = RowsFragment().apply { arguments = bundleOf("url" to url) }
+    }
+
+    private var sections: List<Section>? = null
+    private lateinit var adapter: RowsAdapter
+
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        super.onViewCreated(view, savedInstanceState)
+        adapter = RowsAdapter(onClick = { host.openCard(it) }, onMore = {})
+        list.layoutManager = LinearLayoutManager(requireContext())
+        list.adapter = adapter
+        sections?.let { adapter.submit(it) } ?: load()
+    }
+
+    private fun load() {
+        showLoading()
+        background(true, { client.load(requireArguments().getString("url")!!) }) { r ->
+            r.fold(
+                onSuccess = { page ->
+                    sections = page.sections.filter { it.items.isNotEmpty() }
+                    hideState()
+                    adapter.submit(sections!!)
+                },
+                onFailure = { showMessage("無法載入：${errorText(it)}", ::load) },
+            )
+        }
+    }
+}
+
+/** Phone ranking: category chips and a ranked list, like the site's ranking page. */
+class RankingFragment : ListFragment() {
+    private var sections: List<Section>? = null
+    private var selected = 0
+    private lateinit var adapter: CardAdapter
+
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        super.onViewCreated(view, savedInstanceState)
+        adapter = CardAdapter(CardStyle.LIST, onClick = { host.openCard(it) })
+        list.layoutManager = LinearLayoutManager(requireContext())
+        list.adapter = adapter
+        if (sections == null) load() else render()
+    }
+
+    private fun load() {
+        showLoading()
+        background(true, { client.load(BrowseParser.SITE + "/label/top.html") }) { r ->
+            r.fold(
+                onSuccess = { page ->
+                    sections = page.sections.filter { it.items.isNotEmpty() }
+                    render()
+                },
+                onFailure = { showMessage("無法載入：${errorText(it)}", ::load) },
+            )
+        }
+    }
+
+    private fun render() {
+        val s = sections ?: return
+        hideState()
+        chips.removeAllViews()
+        chipsScroll.visibility = View.VISIBLE
+        s.forEachIndexed { i, sec ->
+            chip(chips, sec.title, selected = i == selected) {
+                selected = i
+                render()
+                list.scrollToPosition(0)
+            }
+        }
+        adapter.submit(s.getOrNull(selected)?.items.orEmpty())
+    }
+}
+
+/**
+ * A pageable list of posters with the site's filters (categories, "more" pages,
+ * search results). Phone categories also get chips to switch category.
+ */
 open class GridFragment : ListFragment() {
     companion object {
-        fun of(url: String) = GridFragment().apply { arguments = bundleOf("url" to url) }
+        /** [categories]: show chips to switch between the top-level categories (phone). */
+        fun of(url: String, categories: Boolean = false) =
+            GridFragment().apply { arguments = bundleOf("url" to url, "categories" to categories) }
     }
 
     protected lateinit var adapter: CardAdapter
@@ -198,37 +351,48 @@ open class GridFragment : ListFragment() {
     private var loadingMore = false
     private var filters: List<FilterRow> = emptyList()
     private val seen = HashSet<String>()
+    private var category = -1
 
     open val showFilters = true
+    open val style: CardStyle get() = CardStyle.GRID
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
-        adapter = CardAdapter(grid = true, onClick = { host.openCard(it) })
-        layout = GridLayoutManager(requireContext(), 3)
+        adapter = CardAdapter(style, onClick = { host.openCard(it) })
+        layout = GridLayoutManager(requireContext(), if (style == CardStyle.LIST) 1 else 3)
         list.layoutManager = layout
         list.adapter = adapter
-        val pad = resources.getDimensionPixelSize(R.dimen.row_padding)
-        list.setPadding(pad, list.paddingTop, pad, list.paddingBottom)
-        list.addOnLayoutChangeListener { v, l, _, r, _, ol, _, or, _ ->
-            if (r - l != or - ol) v.post { updateSpans() }
+        if (style == CardStyle.GRID) {
+            applyGridPadding()
+            list.addOnLayoutChangeListener { v, l, _, r, _, ol, _, or, _ ->
+                if (r - l != or - ol) v.post { layout.spanCount = gridSpans(v.width) }
+            }
         }
         list.addOnScrollListener(object : RecyclerView.OnScrollListener() {
             override fun onScrolled(rv: RecyclerView, dx: Int, dy: Int) = maybeLoadMore()
         })
+        if (arguments?.getBoolean("categories") == true) renderCategories()
         val start = currentUrl ?: arguments?.getString("url")
-        if (start != null && adapter.size == 0) load(start) else if (filters.isNotEmpty()) renderFilters()
+        if (start != null && adapter.size == 0) load(start) else renderFilters()
     }
 
-    private fun updateSpans() {
-        val cardW = resources.getDimensionPixelSize(R.dimen.card_w)
-        val avail = list.width - list.paddingLeft - list.paddingRight
-        layout.spanCount = (avail / cardW).coerceIn(2, 10)
+    private fun renderCategories() {
+        header.removeAllViews()
+        header.visibility = View.VISIBLE
+        if (category < 0) category = 0
+        BrowseParser.CATEGORIES.forEachIndexed { i, (id, name) ->
+            chip(header, name, selected = i == category) {
+                category = i
+                renderCategories()
+                load(BrowseParser.allUrl(id))
+            }.also { (it.layoutParams as ViewGroup.MarginLayoutParams).marginEnd = (8 * resources.displayMetrics.density).toInt() }
+        }
     }
 
     private fun maybeLoadMore() {
         if (loadingMore || nextUrl == null) return
         val last = layout.findLastVisibleItemPosition()
-        if (last >= adapter.itemCount - layout.spanCount * 2) loadMore()
+        if (last >= adapter.itemCount - layout.spanCount * 2 - 2) loadMore()
     }
 
     /** Starts over at [url] (first page). */
@@ -280,14 +444,16 @@ open class GridFragment : ListFragment() {
 
     protected open fun emptyText() = "沒有影片"
 
+    /** Filter chips: "地區 ▾" while unset, the chosen value (highlighted) once set. */
     private fun renderFilters() {
-        header.removeAllViews()
-        header.visibility = if (filters.isEmpty()) View.GONE else View.VISIBLE
-        for (row in filters) {
-            val b = layoutInflater.inflate(R.layout.item_tab, header, false) as TextView
-            b.text = "${row.label}：${row.selected?.name ?: "全部"} ▾"
-            b.setOnClickListener { chooseFilter(row) }
-            header.addView(b)
+        if (!showFilters || view == null) return
+        chips.removeAllViews()
+        val rows = filters
+        chipsScroll.visibility = if (rows.isEmpty()) View.GONE else View.VISIBLE
+        for (row in rows) {
+            val sel = row.selected?.takeIf { it.name != "全部" && it != row.options.firstOrNull() }
+            chip(chips, "${sel?.name ?: row.label} ▾", selected = sel != null) { chooseFilter(row) }
+                .also { (it.layoutParams as ViewGroup.MarginLayoutParams).marginEnd = (8 * resources.displayMetrics.density).toInt() }
         }
     }
 
@@ -303,14 +469,17 @@ open class GridFragment : ListFragment() {
     }
 }
 
-/** Search box + results grid. Search pages are behind a Cloudflare check and a 5 s limit. */
+/** Search box + results (list on phones, grid on TV). Search pages are behind a Cloudflare check and a 5 s limit. */
 class SearchFragment : GridFragment() {
     companion object {
         private const val MIN_INTERVAL_MS = 5_500L
         private var lastRequestAt = 0L
+
+        fun of(query: String? = null) = SearchFragment().apply { arguments = bundleOf("q" to query) }
     }
 
     override val showFilters = false
+    override val style: CardStyle get() = if (isTv) CardStyle.GRID else CardStyle.LIST
     private lateinit var input: EditText
     private var retriedRateLimit = false
 
@@ -320,9 +489,9 @@ class SearchFragment : GridFragment() {
         header.removeAllViews()
         val d = resources.displayMetrics.density
         input = EditText(requireContext()).apply {
-            hint = "片名、演員…"
-            setHintTextColor(0x99FFFFFF.toInt())
-            setTextColor(0xFFFFFFFF.toInt())
+            hint = "搜尋影片、演員…"
+            setHintTextColor(requireContext().getColor(R.color.text_secondary))
+            setTextColor(requireContext().getColor(R.color.text_primary))
             textSize = 17f
             isSingleLine = true
             inputType = InputType.TYPE_CLASS_TEXT
@@ -337,26 +506,39 @@ class SearchFragment : GridFragment() {
             }
         }
         header.addView(input, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        fun button(label: String, onClick: () -> Unit) {
-            val b = layoutInflater.inflate(R.layout.item_tab, header, false) as TextView
-            b.text = label
-            b.setOnClickListener { onClick() }
-            (b.layoutParams as ViewGroup.MarginLayoutParams).marginStart = (8 * d).toInt()
-            header.addView(b)
+        fun iconButton(icon: Int, label: String, onClick: () -> Unit) {
+            val b = ImageButton(requireContext()).apply {
+                setImageResource(icon)
+                imageTintList = requireContext().getColorStateList(R.color.on_focus_text)
+                background = requireContext().getDrawable(R.drawable.icon_btn_bg)
+                contentDescription = label
+                setOnClickListener { onClick() }
+            }
+            header.addView(b, LinearLayout.LayoutParams((48 * d).toInt(), (48 * d).toInt()).apply { marginStart = (6 * d).toInt() })
         }
-        button("搜尋") { submit() }
-        if (host.voiceAvailable()) button("🎤 語音") { host.startVoice { text -> input.setText(text); submit() } }
-        if (currentUrl == null) showMessage("輸入片名或演員，按「搜尋」")
+        iconButton(R.drawable.ic_search, "搜尋") { submit() }
+        if (host.voiceAvailable()) iconButton(R.drawable.ic_mic, "語音搜尋") { host.startVoice { text -> input.setText(text); submit() } }
+        val q = arguments?.getString("q")
+        if (!q.isNullOrBlank() && currentUrl == null) {
+            input.setText(q)
+            submit()
+        } else if (currentUrl == null) {
+            showMessage("輸入片名或演員搜尋")
+        }
     }
 
-    fun focusInput() {
+    fun focusInput(showKeyboard: Boolean) {
+        if (!::input.isInitialized) return
         input.requestFocus()
+        if (showKeyboard) input.post {
+            requireContext().getSystemService(InputMethodManager::class.java)?.showSoftInput(input, 0)
+        }
     }
 
     private fun submit() {
         val q = input.text.toString().trim()
         if (q.isEmpty()) return
-        (requireContext().getSystemService(InputMethodManager::class.java))?.hideSoftInputFromWindow(input.windowToken, 0)
+        requireContext().getSystemService(InputMethodManager::class.java)?.hideSoftInputFromWindow(input.windowToken, 0)
         retriedRateLimit = false
         load(BrowseParser.searchUrl(q))
     }
@@ -419,32 +601,48 @@ class SearchFragment : GridFragment() {
     }
 }
 
-/** Everything watched in this app (local). */
+/** Everything watched on this device. Phone: list with a remove button; TV: grid (long-press to remove). */
 class HistoryFragment : ListFragment() {
     private lateinit var adapter: CardAdapter
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
-        adapter = CardAdapter(grid = true, onClick = { host.openCard(it) })
-        val layout = GridLayoutManager(requireContext(), 3)
-        list.layoutManager = layout
-        list.adapter = adapter
-        val pad = resources.getDimensionPixelSize(R.dimen.row_padding)
-        list.setPadding(pad, list.paddingTop, pad, list.paddingBottom)
-        list.addOnLayoutChangeListener { v, l, _, r, _, ol, _, or, _ ->
-            if (r - l != or - ol) v.post {
-                layout.spanCount = ((v.width - v.paddingLeft - v.paddingRight) /
-                    resources.getDimensionPixelSize(R.dimen.card_w)).coerceIn(2, 10)
+        val style = if (isTv) CardStyle.GRID else CardStyle.LIST
+        adapter = CardAdapter(style, onClick = { host.openCard(it) }, onRemove = { confirmRemove(it) })
+        if (style == CardStyle.GRID) {
+            val layout = GridLayoutManager(requireContext(), 3)
+            list.layoutManager = layout
+            applyGridPadding()
+            list.addOnLayoutChangeListener { v, l, _, r, _, ol, _, or, _ ->
+                if (r - l != or - ol) v.post { layout.spanCount = gridSpans(v.width) }
             }
+        } else {
+            list.layoutManager = LinearLayoutManager(requireContext())
         }
+        list.adapter = adapter
     }
 
     override fun onResume() {
         super.onResume()
-        val items = PlaybackStore(requireContext()).history().map {
-            Card(it.title, it.episodeUrl, it.poster, it.episodeName, "")
-        }
+        refresh()
+    }
+
+    private fun refresh() {
+        val items = historyCards()
         adapter.submit(items)
-        if (items.isEmpty()) showMessage("還沒有觀看紀錄") else hideState()
+        if (items.isEmpty()) showMessage("還沒有觀看紀錄\n看過的影片會出現在這裡") else hideState()
+    }
+
+    private fun confirmRemove(card: Card) {
+        val store = PlaybackStore(requireContext())
+        val entry = store.history().firstOrNull { it.episodeUrl == card.url } ?: return
+        AlertDialog.Builder(requireContext())
+            .setMessage("從觀看紀錄移除「${card.title}」？")
+            .setPositiveButton("移除") { _, _ ->
+                store.removeHistory(entry.vodId)
+                refresh()
+            }
+            .setNegativeButton("取消", null)
+            .show()
     }
 }
