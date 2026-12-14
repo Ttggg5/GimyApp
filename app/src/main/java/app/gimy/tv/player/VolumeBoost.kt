@@ -24,22 +24,42 @@ class VolumeBoost : BaseAudioProcessor() {
     companion object {
         /** Preference ("gimy" prefs): boost in dB, 0 = off. */
         const val PREF = "volume_boost_db"
-        val LEVELS = listOf(0, 3, 6, 9, 12)
+
+        /** Slider range: 0 (off) … [MAX_DB], 1 dB steps. */
+        const val MAX_DB = 15
         private const val LIMIT = 0.97f // just below full scale
         private const val RELEASE_SECONDS = 0.3
 
         fun savedDb(context: Context): Int =
-            context.getSharedPreferences("gimy", Context.MODE_PRIVATE).getInt(PREF, 0).takeIf { it in LEVELS } ?: 0
+            context.getSharedPreferences("gimy", Context.MODE_PRIVATE).getInt(PREF, 0).coerceIn(0, MAX_DB)
 
         fun save(context: Context, db: Int) =
             context.getSharedPreferences("gimy", Context.MODE_PRIVATE).edit().putInt(PREF, db).apply()
 
-        fun label(db: Int): String = when (db) {
-            0 -> "關"
-            3 -> "+3 dB（小）"
-            6 -> "+6 dB（中）"
-            9 -> "+9 dB（大）"
-            else -> "+$db dB（最大）"
+        fun label(db: Int): String = if (db <= 0) "關" else "+$db dB"
+
+        /**
+         * Binds `view_volume_slider` to [initial] dB; [onChange] gets every step
+         * (live, while dragging or with left / right on a remote).
+         */
+        fun bindSlider(view: android.view.View, initial: Int, textColor: Int, onChange: (Int) -> Unit) {
+            val value = view.findViewById<android.widget.TextView>(app.gimy.tv.R.id.volumeValue)
+            val seek = view.findViewById<android.widget.SeekBar>(app.gimy.tv.R.id.volumeSeek)
+            listOf(app.gimy.tv.R.id.volumeValue, app.gimy.tv.R.id.volumeMin, app.gimy.tv.R.id.volumeMax, app.gimy.tv.R.id.volumeHint)
+                .forEach { view.findViewById<android.widget.TextView>(it).setTextColor(textColor) }
+            seek.max = MAX_DB
+            seek.keyProgressIncrement = 1
+            seek.progress = initial.coerceIn(0, MAX_DB)
+            value.text = label(seek.progress)
+            seek.setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(s: android.widget.SeekBar, progress: Int, fromUser: Boolean) {
+                    value.text = label(progress)
+                    if (fromUser) onChange(progress)
+                }
+
+                override fun onStartTrackingTouch(s: android.widget.SeekBar) = Unit
+                override fun onStopTrackingTouch(s: android.widget.SeekBar) = Unit
+            })
         }
 
         fun factor(db: Int): Float = 10.0.pow(db / 20.0).toFloat()

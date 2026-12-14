@@ -141,6 +141,18 @@ class ScreensStartTest {
         }
     }
 
+    /** Export asked for an episode that is not downloaded: nothing to do, the service stops cleanly. */
+    @Test fun exportServiceSkipsMissingDownloads() {
+        val intent = Intent(ctx, app.gimy.tv.download.ExportService::class.java)
+        app.gimy.tv.download.ExportService.progress["https://gmtv.app/watch/none"] = -1
+        intent.putStringArrayListExtra("ids", arrayListOf("https://gmtv.app/watch/none"))
+        val c = Robolectric.buildService(app.gimy.tv.download.ExportService::class.java, intent).create().startCommand(0, 1)
+        shadowOf(Looper.getMainLooper()).idle()
+        assertTrue(app.gimy.tv.download.ExportService.progress.isEmpty())
+        assertTrue(shadowOf(c.get()).isStoppedBySelf)
+        c.destroy()
+    }
+
     @Test fun remoteControl() = start<app.gimy.tv.cast.RemoteControlActivity>(
         app.gimy.tv.cast.RemoteControlActivity.intent(ctx, app.gimy.tv.cast.CastDevice("客廳電視", "127.0.0.1", 1))
     )

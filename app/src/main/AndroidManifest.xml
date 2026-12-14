@@ -13,6 +13,10 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- Casting a downloaded episode: the phone keeps serving it with the screen off. -->
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- Export as MP4 to Movies/GimyTV: only Android 9 and older need a permission for that. -->
+    <uses-permission
+        android:name="android.permission.WRITE_EXTERNAL_STORAGE"
+        android:maxSdkVersion="28" />
 
     <!-- Works on TVs (no touchscreen) as well as phones. -->
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
@@ -104,6 +108,11 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </service>
+
+        <service
+            android:name=".download.ExportService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
 
         <service
             android:name=".cast.PhoneStreamService"

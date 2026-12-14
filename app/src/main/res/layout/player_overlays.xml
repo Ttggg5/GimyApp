@@ -154,6 +154,13 @@
             android:textSize="19sp"
             android:textStyle="bold" />
 
+        <!-- Volume slider (instead of the list). -->
+        <FrameLayout
+            android:id="@+id/panelSlider"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:visibility="gone" />
+
         <androidx.recyclerview.widget.RecyclerView
             android:id="@+id/panelList"
             android:layout_width="match_parent"

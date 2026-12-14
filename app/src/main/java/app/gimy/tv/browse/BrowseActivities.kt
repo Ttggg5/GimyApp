@@ -461,14 +461,15 @@ class BrowseActivity : BaseBrowseActivity() {
     }
 
     private fun chooseVolumeBoost() {
-        val cur = app.gimy.tv.player.VolumeBoost.savedDb(this)
-        OptionSheet.show(
-            this, "影片音量增強", "影片聲音太小時調高（只影響 App 內的播放器，太大聲的地方會自動壓住，不會破音）",
-            app.gimy.tv.player.VolumeBoost.LEVELS.map { db ->
-                OptionSheet.Option(app.gimy.tv.player.VolumeBoost.label(db), selected = db == cur) {
-                    app.gimy.tv.player.VolumeBoost.save(this, db)
+        val vb = app.gimy.tv.player.VolumeBoost
+        OptionSheet.showContent(
+            this, "影片音量增強", "影片聲音太小時調高（只影響 App 內的播放器）",
+            content = { ctx ->
+                layoutInflater.cloneInContext(ctx).inflate(R.layout.view_volume_slider, null).also { v ->
+                    vb.bindSlider(v, vb.savedDb(this), ctx.getColor(R.color.text_primary)) { db -> vb.save(this, db) }
                 }
             },
+            focus = { it.findViewById(R.id.volumeSeek) },
         )
     }
 

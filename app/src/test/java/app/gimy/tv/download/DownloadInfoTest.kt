@@ -60,6 +60,17 @@ class DownloadInfoTest {
     }
 
     @Test
+    fun exportFileNames() {
+        val ep = DownloadInfo.of(page, 7, emptyList())
+        assertEquals("兩京十五日 第02集.mp4", ExportService.fileName(ep))
+        val movie = DownloadInfo.of(page.copy(title = "沙丘：第二部", episodes = emptyList()), 1, emptyList())
+        assertEquals("沙丘：第二部.mp4", ExportService.fileName(movie)) // full-width colon is fine in file names
+        val odd = DownloadInfo.of(page.copy(title = "a/b\\c?<d>|\"e\"*", episodes = emptyList()), 1, emptyList())
+        assertEquals("a_b_c__d___e__.mp4", ExportService.fileName(odd))
+        assertEquals("Gimy.mp4", ExportService.fileName(DownloadInfo.of(page.copy(title = "  ", episodes = emptyList()), 1, emptyList())))
+    }
+
+    @Test
     fun lineOrderPrefersDirectLinesThenUntried() {
         val lines = listOf(
             Line(0, 10, 1, "https://cdn.yzzy30-play.com/a/index.m3u8"),   // direct, has ads

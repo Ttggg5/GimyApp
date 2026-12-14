@@ -71,6 +71,40 @@ object OptionSheet {
         return dialog
     }
 
+    /** A sheet with [content] (e.g. a slider) under the title and message. */
+    fun showContent(
+        context: Context,
+        title: String?,
+        message: String?,
+        content: (Context) -> View,
+        focus: (View) -> View? = { null },
+        forceDark: Boolean = false,
+    ): Dialog {
+        val tv = GimyApplication.isTv(context)
+        val ctx = themed(context, forceDark)
+        val dialog = Dialog(ctx, R.style.SheetDialog)
+        val root = buildView(ctx, tv, title, message, emptyList())
+        val view = content(ctx)
+        root.findViewById<LinearLayout>(R.id.sheetItems).addView(view)
+        dialog.setContentView(root)
+        dialog.setCanceledOnTouchOutside(true)
+        dialog.window?.apply {
+            if (tv) {
+                setLayout((380 * context.resources.displayMetrics.density).toInt(), ViewGroup.LayoutParams.MATCH_PARENT)
+                setGravity(Gravity.END)
+                setWindowAnimations(R.style.SheetAnimSide)
+                root.gravity = Gravity.CENTER_VERTICAL
+            } else {
+                setLayout(Adaptive.sheetWidth(root), ViewGroup.LayoutParams.WRAP_CONTENT)
+                setGravity(Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL)
+                setWindowAnimations(R.style.SheetAnimBottom)
+            }
+        }
+        dialog.show()
+        focus(view)?.let { f -> f.post { f.requestFocus() } }
+        return dialog
+    }
+
     /**
      * The sheet's content. [onPick] runs before the option's action;
      * [onFocusTarget] gets the row to focus first (selected or first row).

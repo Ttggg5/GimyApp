@@ -141,6 +141,13 @@ class DownloadsFragment : ListFragment() {
                 o += OptionSheet.Option("在電視上播放", R.drawable.ic_cast) {
                     app.gimy.tv.cast.CastPicker.show(requireActivity(), info.url, app.gimy.tv.player.PlaybackStore(ctx).position(info.url))
                 }
+                if (ExportService.progress.containsKey(info.url)) {
+                    o += OptionSheet.Option("取消匯出", R.drawable.ic_close) { ExportService.cancel(ctx, info.url) }
+                } else {
+                    o += OptionSheet.Option("匯出成 MP4", R.drawable.ic_download_done, detail = "存到「影片/${ExportService.FOLDER}」") {
+                        export(listOf(info.url))
+                    }
+                }
             }
             Download.STATE_FAILED -> o += OptionSheet.Option("重試（換一條線路）", R.drawable.ic_refresh) {
                 Downloads.retry(ctx, d) { toast(it) }
@@ -159,16 +166,35 @@ class DownloadsFragment : ListFragment() {
     private fun showMenu(show: Row.Show) {
         val ctx = requireContext()
         val first = show.items.first().second
-        val done = show.items.count { it.first.state == Download.STATE_COMPLETED }
-        OptionSheet.show(
-            ctx, show.info.title, "已下載 $done 集，共 ${show.items.size} 集",
-            listOf(
-                OptionSheet.Option("前往影片頁", R.drawable.ic_arrow_forward) {
-                    host.openCard(Card(first.title, first.url, first.poster, "", ""))
-                },
-                OptionSheet.Option("刪除這部的全部下載", R.drawable.ic_delete) { confirmRemoveShow(show) },
-            ),
-        )
+        val completed = show.items.filter { it.first.state == Download.STATE_COMPLETED }.map { it.second.url }
+        val o = ArrayList<OptionSheet.Option>()
+        o += OptionSheet.Option("前往影片頁", R.drawable.ic_arrow_forward) {
+            host.openCard(Card(first.title, first.url, first.poster, "", ""))
+        }
+        if (completed.isNotEmpty()) {
+            o += OptionSheet.Option(
+                if (completed.size > 1) "全部匯出成 MP4（${completed.size} 集）" else "匯出成 MP4",
+                R.drawable.ic_download_done, detail = "存到「影片/${ExportService.FOLDER}」",
+            ) { export(completed) }
+        }
+        o += OptionSheet.Option("刪除這部的全部下載", R.drawable.ic_delete) { confirmRemoveShow(show) }
+        OptionSheet.show(ctx, show.info.title, "已下載 ${completed.size} 集，共 ${show.items.size} 集", o)
+    }
+
+    /** Exports downloaded episodes as .mp4 files in Movies/GimyTV. */
+    private fun export(ids: List<String>) {
+        val activity = requireActivity()
+        if (ExportService.needsStoragePermission() &&
+            ContextCompat.checkSelfPermission(activity, android.Manifest.permission.WRITE_EXTERNAL_STORAGE) != android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) {
+            androidx.core.app.ActivityCompat.requestPermissions(activity, arrayOf(android.Manifest.permission.WRITE_EXTERNAL_STORAGE), 42)
+            toast("請允許存取儲存空間，再按一次匯出")
+            return
+        }
+        Downloads.askNotificationPermission(activity)
+        ExportService.start(activity, ids)
+        toast(if (ids.size > 1) "開始匯出 ${ids.size} 集，完成後在「影片/${ExportService.FOLDER}」" else "開始匯出，完成後在「影片/${ExportService.FOLDER}」")
+        refresh()
     }
 
     private fun confirmRemoveShow(show: Row.Show) {
@@ -228,7 +254,8 @@ class DownloadsFragment : ListFragment() {
         private fun bindItem(v: View, d: Download, info: DownloadInfo) {
             val ctx = v.context
             v.findViewById<TextView>(R.id.name).text = info.displayName
-            v.findViewById<TextView>(R.id.status).text = Downloads.statusText(ctx, d)
+            val exporting = if (d.state == Download.STATE_COMPLETED) ExportService.statusText(info.url) else null
+            v.findViewById<TextView>(R.id.status).text = exporting ?: Downloads.statusText(ctx, d)
             val icon = when (d.state) {
                 Download.STATE_COMPLETED -> R.drawable.ic_play
                 Download.STATE_FAILED -> R.drawable.ic_error

@@ -933,6 +933,8 @@ class PlayerActivity : AppCompatActivity(), RemotePlayer {
 
     private fun showPanel(title: String, items: List<PanelItem>, onPick: (Int) -> Unit) {
         hideControls()
+        panelList.visibility = View.VISIBLE
+        findViewById<android.widget.FrameLayout>(R.id.panelSlider).apply { removeAllViews(); visibility = View.GONE }
         panelTitle.text = title
         panelList.adapter = object : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
             override fun getItemCount() = items.size
@@ -964,6 +966,8 @@ class PlayerActivity : AppCompatActivity(), RemotePlayer {
     private fun closePanel() {
         if (panel.visibility != View.VISIBLE) return
         panel.visibility = View.GONE
+        panelList.visibility = View.VISIBLE
+        findViewById<android.widget.FrameLayout>(R.id.panelSlider).apply { removeAllViews(); visibility = View.GONE }
         findViewById<View>(R.id.root).requestFocus()
     }
 
@@ -1037,15 +1041,25 @@ class PlayerActivity : AppCompatActivity(), RemotePlayer {
         }
     }
 
-    /** "音量增強": off or +3 … +12 dB; applies at once and is remembered. */
+    /** "音量增強": a slider, off … +15 dB in 1 dB steps; applies while sliding and is remembered. */
     private fun chooseVolume() {
-        val levels = VolumeBoost.LEVELS
-        showPanel("音量增強", levels.map { PanelItem(VolumeBoost.label(it), selected = it == volumeBoost.gainDb) }) { i ->
-            volumeBoost.gainDb = levels[i]
-            VolumeBoost.save(this, levels[i])
+        hideControls()
+        panelTitle.text = "音量增強"
+        panelList.visibility = View.GONE
+        val holder = findViewById<android.widget.FrameLayout>(R.id.panelSlider)
+        holder.removeAllViews()
+        val slider = LayoutInflater.from(this).inflate(R.layout.view_volume_slider, holder, false)
+        holder.addView(slider)
+        holder.visibility = View.VISIBLE
+        VolumeBoost.bindSlider(slider, volumeBoost.gainDb, 0xFFFFFFFF.toInt()) { db ->
+            volumeBoost.gainDb = db
+            VolumeBoost.save(this, db)
             updateVolumeLabel()
-            showBubble(R.drawable.ic_volume_up, "音量增強：${VolumeBoost.label(levels[i])}", 1500)
         }
+        panel.visibility = View.VISIBLE
+        panel.translationX = panel.width.toFloat().coerceAtLeast(300f)
+        panel.animate().translationX(0f).setDuration(180).start()
+        slider.findViewById<View>(R.id.volumeSeek).requestFocus()
     }
 
     private fun updateVolumeLabel() {

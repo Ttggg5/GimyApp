@@ -134,6 +134,13 @@ object Downloads {
             .setCacheWriteDataSinkFactory(null)
             .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
 
+    /** Reads downloaded data only (never the network): export, phone-to-TV streaming. */
+    fun offlineDataSource(context: Context): DataSource.Factory =
+        CacheDataSource.Factory()
+            .setCache(cache(context))
+            .setUpstreamDataSourceFactory(androidx.media3.datasource.PlaceholderDataSource.FACTORY)
+            .setCacheWriteDataSinkFactory(null)
+
     fun startService(context: Context) {
         // Not allowed from the background on new Android versions: the queued
         // downloads then start the next time the app is opened.

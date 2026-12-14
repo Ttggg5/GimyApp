@@ -3,4 +3,5 @@
     <string name="app_name">Gimy TV</string>
     <string name="download_channel">下載</string>
     <string name="phone_stream_channel">串流到電視</string>
+    <string name="export_channel">匯出影片</string>
 </resources>

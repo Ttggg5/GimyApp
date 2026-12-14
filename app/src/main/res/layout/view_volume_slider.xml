@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Volume boost slider (player panel and settings sheet): 0 (off) … +15 dB in 1 dB steps. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:paddingHorizontal="12dp"
+    android:paddingVertical="8dp">
+
+    <TextView
+        android:id="@+id/volumeValue"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center_horizontal"
+        android:textSize="28sp"
+        android:textStyle="bold" />
+
+    <SeekBar
+        android:id="@+id/volumeSeek"
+        android:layout_width="match_parent"
+        android:layout_height="48dp"
+        android:layout_marginTop="8dp"
+        android:background="@drawable/panel_item_bg"
+        android:focusable="true"
+        android:max="15"
+        android:paddingHorizontal="16dp"
+        android:progressBackgroundTint="#66888888"
+        android:progressTint="@color/brand"
+        android:thumbTint="@color/brand" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:paddingHorizontal="16dp">
+
+        <TextView
+            android:id="@+id/volumeMin"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="關"
+            android:textSize="13sp" />
+
+        <TextView
+            android:id="@+id/volumeMax"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="+15 dB"
+            android:textSize="13sp" />
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/volumeHint"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:lineSpacingExtra="3dp"
+        android:text="每格 1 dB，約 +6 dB 是兩倍音量。太大聲的地方會自動壓住，不會破音。"
+        android:textSize="13sp" />
+</LinearLayout>

@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <paths>
     <cache-path name="updates" path="updates/" />
+    <!-- Exported MP4 files on Android 9 and older (Movies/GimyTV). -->
+    <external-path name="movies" path="Movies/GimyTV/" />
 </paths>

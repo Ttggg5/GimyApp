@@ -146,11 +146,7 @@ object PhoneStream {
         send(out, 200, "application/json; charset=utf-8", json.toString().toByteArray(Charsets.UTF_8))
     }
 
-    private fun cacheSource(ctx: Context) = CacheDataSource.Factory()
-        .setCache(Downloads.cache(ctx))
-        .setUpstreamDataSourceFactory(PlaceholderDataSource.FACTORY) // stored data only
-        .setCacheWriteDataSinkFactory(null)
-        .createDataSource()
+    private fun cacheSource(ctx: Context) = Downloads.offlineDataSource(ctx).createDataSource() // stored data only
 
     private fun servePlaylist(ctx: Context, out: OutputStream, url: String) {
         val ds = cacheSource(ctx)
