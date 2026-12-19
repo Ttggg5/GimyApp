@@ -16,11 +16,20 @@ import app.gimy.tv.player.WatchPage
 import coil.load
 
 /** Binds a [WatchPage] to the views of `activity_detail.xml` (also used by screenshot tests). */
-class DetailView(root: View, loadImages: Boolean = true, onEpisode: (Episode) -> Unit) {
+class DetailView(
+    root: View,
+    loadImages: Boolean = true,
+    onRelated: (Card) -> Unit = {},
+    onEpisode: (Episode) -> Unit,
+) {
     private val backdrop: ImageView = root.findViewById(R.id.backdrop)
     private val poster: ImageView = root.findViewById(R.id.poster)
     private val title: TextView = root.findViewById(R.id.title)
     private val meta: TextView = root.findViewById(R.id.meta)
+    private val updated: TextView = root.findViewById(R.id.updated)
+    private val relatedTitle: View = root.findViewById(R.id.relatedTitle)
+    private val related: RecyclerView = root.findViewById(R.id.related)
+    private val relatedAdapter = CardAdapter(CardStyle.ROW, loadImages, onRelated)
     private val people: TextView = root.findViewById(R.id.people)
     private val description: TextView = root.findViewById(R.id.description)
     private val episodesTitle: View = root.findViewById(R.id.episodesTitle)
@@ -40,6 +49,9 @@ class DetailView(root: View, loadImages: Boolean = true, onEpisode: (Episode) ->
         applyWidth(root.resources.configuration.screenWidthDp.toFloat())
         // Foldables, split screen, rotation: the screen is not recreated, follow the width.
         if (!tv) app.gimy.tv.ui.Adaptive.onWidth(root) { applyWidth(it) }
+        related.layoutManager = androidx.recyclerview.widget.LinearLayoutManager(root.context, androidx.recyclerview.widget.LinearLayoutManager.HORIZONTAL, false)
+        related.adapter = relatedAdapter
+        related.itemAnimator = null
         episodes.adapter = adapter
         episodes.itemAnimator = null
         episodes.layoutManager = GridLayoutManager(root.context, 4)
@@ -96,6 +108,12 @@ class DetailView(root: View, loadImages: Boolean = true, onEpisode: (Episode) ->
         title.text = p.title
         meta.text = p.metaLine
         meta.visibility = if (p.metaLine.isBlank()) View.GONE else View.VISIBLE
+        updated.text = "更新時間：${p.updatedLabel}"
+        updated.visibility = if (p.updatedLabel.isBlank()) View.GONE else View.VISIBLE
+        val cards = p.related.map { Card(it.title, it.url, it.poster, "", it.meta) }
+        relatedAdapter.submit(cards)
+        relatedTitle.visibility = if (cards.isEmpty()) View.GONE else View.VISIBLE
+        related.visibility = relatedTitle.visibility
         val who = listOfNotNull(
             p.info("導演")?.let { "導演：$it" },
             (p.info("演員") ?: p.info("主演"))?.let { "演員：$it" },

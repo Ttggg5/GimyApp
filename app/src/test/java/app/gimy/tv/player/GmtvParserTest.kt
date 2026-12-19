@@ -43,6 +43,30 @@ class GmtvParserTest {
     }
 
     @Test
+    fun updateTimeAndRelatedShows() {
+        val p = GmtvParser.parseWatchPage(res("watch_drama_ep01.html"), "https://gmtv.app/watch/RPfNj5LuiNO")
+        assertEquals("2026-12-03 13:31:25", p.updatedAt)
+        assertEquals("2026-12-03 13:31", p.updatedLabel)
+        // "同類推薦" (third tab), not "猜你喜歡" (the first list).
+        assertEquals(10, p.related.size)
+        assertEquals(listOf("櫻筍", "疾風勁草", "偶然回來的一天", "第五名發家"), p.related.take(4).map { it.title })
+        val first = p.related.first()
+        assertTrue(first.url, first.url.startsWith("https://gmtv.app/watch/"))
+        assertTrue(first.poster.orEmpty().startsWith("https://"))
+        assertTrue(first.meta, first.meta.startsWith("陸劇"))
+        assertTrue(p.related.none { it.url == p.url })
+
+        val movie = GmtvParser.parseWatchPage(res("watch_movie_hd.html"), "https://gmtv.app/watch/tTFTpSv9Cfr")
+        assertEquals("2026-12-07 21:08", movie.updatedLabel)
+        assertEquals(9, movie.related.size)
+        assertEquals("飢餓遊戲：收穫日出", movie.related.first().title)
+
+        val bare = GmtvParser.parseWatchPage("<html><body><h1>hi</h1></body></html>", "https://gmtv.app/")
+        assertEquals("", bare.updatedLabel)
+        assertTrue(bare.related.isEmpty())
+    }
+
+    @Test
     fun movieDetail() {
         val p = GmtvParser.parseWatchPage(res("watch_movie_hd.html"), "https://gmtv.app/watch/tTFTpSv9Cfr")
         assertTrue(p.description.startsWith("意外面部毀容的演員"))

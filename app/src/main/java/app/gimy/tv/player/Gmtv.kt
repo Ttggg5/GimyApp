@@ -20,6 +20,9 @@ import java.net.URLEncoder
 
 data class Episode(val name: String, val url: String, val active: Boolean)
 
+/** A show from the page's "同類推薦" list. [meta] e.g. "陸劇 · 中國大陸". */
+data class Related(val title: String, val url: String, val poster: String?, val meta: String)
+
 data class WatchPage(
     val url: String,
     val title: String,
@@ -33,7 +36,17 @@ data class WatchPage(
     val description: String = "",
     /** "影片資訊" pairs in page order, e.g. 類別→陸劇, 年份→2026, 演員→成毅、林更新. */
     val info: List<Pair<String, String>> = emptyList(),
+    /** "更新時間" as the site shows it, e.g. "2026-12-03 13:31:25" (may be empty). */
+    val updatedAt: String = "",
+    /** "同類推薦": shows of the same kind. */
+    val related: List<Related> = emptyList(),
 ) {
+    /** "2026-12-03 13:31" (no seconds), or "". */
+    val updatedLabel: String
+        get() = Regex("^(\\d{4}-\\d{2}-\\d{2})(?:[ T](\\d{1,2}:\\d{2}))?").find(updatedAt.trim())
+            ?.let { m -> listOf(m.groupValues[1], m.groupValues[2]).filter { it.isNotEmpty() }.joinToString(" ") }
+            ?: updatedAt.trim()
+
     fun info(label: String): String? = info.firstOrNull { it.first == label }?.second?.takeIf { it.isNotBlank() }
 
     /** One line such as "2026 · 中國大陸 · 陸劇 · 全26集". */
@@ -115,6 +128,20 @@ object GmtvParser {
                 }
             }
         }
+        val updatedAt = doc.select(".watch-meta span").firstOrNull { "更新" in it.selectFirst("strong")?.text().orEmpty() }
+            ?.let { span -> span.text().substringAfter(':').substringAfter('：').trim() }.orEmpty()
+        // The side list's tabs: 猜你喜歡 / 本週熱播 / 同類推薦 / 最新更新. Find "同類推薦" by its tab label.
+        val relatedPanel = doc.select(".rec-tabs [data-rec]").firstOrNull { "同類" in it.text() }?.attr("data-rec")
+            ?.let { doc.selectFirst(".recommend-list[data-rec-panel=$it]") }
+        val related = relatedPanel?.select("a.recommend-item[href]").orEmpty().mapNotNull { a ->
+            val href = a.absUrl("href")
+            val title = a.selectFirst(".recommend-item__title")?.text()?.trim().orEmpty()
+            if (href.isEmpty() || title.isEmpty() || !isWatchUrl(href) || href == pageUrl) return@mapNotNull null
+            val meta = a.selectFirst(".recommend-item__meta")?.text().orEmpty()
+                .split(Regex("\\s+")).mapNotNull { part -> part.substringAfter(':', "").substringAfter('：').trim().takeIf { it.isNotEmpty() } }
+                .joinToString(" · ")
+            Related(title, href, a.selectFirst("img")?.absUrl("src")?.takeIf { it.isNotBlank() }, meta)
+        }.distinctBy { it.url }
         val poster = frame?.attr("data-pic")?.takeIf { it.isNotBlank() }
             ?: doc.selectFirst(".watch-cover img")?.absUrl("src")?.takeIf { it.isNotBlank() }
         return WatchPage(
@@ -128,6 +155,8 @@ object GmtvParser {
             prevUrl = prev?.takeIf { it.isNotEmpty() },
             description = description,
             info = info,
+            updatedAt = updatedAt,
+            related = related,
         )
     }
 

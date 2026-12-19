@@ -90,7 +90,7 @@ class DetailActivity : AppCompatActivity() {
         progress = findViewById(R.id.progress)
         stateText = findViewById(R.id.stateText)
         stateButtons = findViewById(R.id.stateButtons)
-        views = DetailView(findViewById(R.id.root)) { playEpisode(it.url) }
+        views = DetailView(findViewById(R.id.root), onRelated = { openRelated(it.url) }) { playEpisode(it.url) }
 
         ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.root)) { v, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
@@ -209,6 +209,19 @@ class DetailActivity : AppCompatActivity() {
         if (urls.isEmpty()) return
         if (urls.size > 1) Toast.makeText(this, "正在加入 ${urls.size} 集…", Toast.LENGTH_SHORT).show()
         Downloads.add(this, urls) { msg -> Toast.makeText(applicationContext, msg, Toast.LENGTH_LONG).show() }
+    }
+
+    /** Another show from "同類推薦"; its "web page / web playback" choice goes back to the home screen. */
+    private val relatedLauncher =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            val target = result.data?.getStringExtra(EXTRA_URL)
+            if (target != null && (result.resultCode == RESULT_WEB_PAGE || result.resultCode == RESULT_WEB_PLAYBACK)) {
+                finishWith(result.resultCode, target)
+            }
+        }
+
+    private fun openRelated(showUrl: String) {
+        relatedLauncher.launch(intent(this, showUrl))
     }
 
     private fun playEpisode(episodeUrl: String) {
