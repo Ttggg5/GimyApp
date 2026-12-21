@@ -616,7 +616,8 @@ class SearchFragment : GridFragment() {
             // The check started while typing is almost done: wait for it, then search.
             currentUrl = url
             showLoading("安全驗證中…（通常幾秒內完成）")
-            w.onDone = { if (view != null && currentUrl == url) load(url) }
+            // Passed: search goes straight through. Not passed in time: the search shows the visible check.
+            w.waitFor { if (view != null && currentUrl == url) load(url) }
             return
         }
         load(url)
