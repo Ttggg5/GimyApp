@@ -71,10 +71,13 @@ class ClearanceWarmerTest {
         val w = ClearanceWarmer(box) { valid }
         w.start()
         runUntil(2000) { box.childCount > 0 }
-        val wv = box.getChildAt(0)
-        assertTrue(wv is android.webkit.WebView)
+        val panel = box.getChildAt(0) as android.view.ViewGroup
+        val wv = (0 until panel.childCount).map { panel.getChildAt(it) }.filterIsInstance<android.webkit.WebView>().single()
+        // On screen (an invisible page did not pass on a Google TV), but the remote cannot enter it.
+        assertEquals(1f, wv.alpha)
+        assertEquals(android.view.View.VISIBLE, wv.visibility)
         assertFalse("must not take the remote's focus", wv.isFocusable)
-        assertEquals(0f, wv.alpha)
+        assertEquals(android.view.ViewGroup.FOCUS_BLOCK_DESCENDANTS, panel.descendantFocusability)
 
         var result: Boolean? = null
         w.waitFor { result = it } // the user pressed search
@@ -103,6 +106,30 @@ class ClearanceWarmerTest {
         assertEquals(false, result)
         assertEquals(ClearanceWarmer.State.FAILED, w.state)
         assertEquals(0, box.childCount)
+    }
+
+    /** Searching right away waits for the check's usual time; after typing for a while, only a moment. */
+    @Test
+    fun waitDependsOnHowLongTheCheckHasRun() {
+        fun waited(typingMs: Long): Long {
+            val w = ClearanceWarmer(FrameLayout(ctx)) { false }
+            w.start()
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(typingMs))
+            var done = false
+            w.waitFor { done = true }
+            var t = 0L
+            while (!done && t < 30_000) {
+                shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(100))
+                Thread.sleep(2)
+                t += 100
+            }
+            assertTrue(done)
+            return t
+        }
+        val atOnce = waited(0)
+        assertTrue("at once: $atOnce", atOnce in 11_000..13_500)
+        val afterTyping = waited(15_000)
+        assertTrue("after typing: $afterTyping", afterTyping in 2_500..4_500)
     }
 
     @Test

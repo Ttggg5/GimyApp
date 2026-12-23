@@ -615,8 +615,8 @@ class SearchFragment : GridFragment() {
         if (w != null && w.running) {
             // The check started while typing is almost done: wait for it, then search.
             currentUrl = url
-            showLoading("安全驗證中…（通常幾秒內完成）")
-            // Passed: search goes straight through. Not passed in time: the search shows the visible check.
+            showLoading("安全驗證中…")
+            // Passed: search goes straight through. Not passed in time: the full-screen check opens.
             w.waitFor { if (view != null && currentUrl == url) load(url) }
             return
         }
