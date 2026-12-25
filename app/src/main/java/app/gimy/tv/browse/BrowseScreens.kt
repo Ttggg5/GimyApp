@@ -523,8 +523,6 @@ class SearchFragment : GridFragment() {
     private lateinit var input: EditText
     private var retriedRateLimit = false
     private var lastQuery = ""
-    /** Cloudflare check started early, while the user types (see ClearanceWarmer). */
-    private var warmer: ClearanceWarmer? = null
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
@@ -562,25 +560,12 @@ class SearchFragment : GridFragment() {
         iconButton(R.drawable.ic_search, "搜尋") { submit() }
         if (host.voiceAvailable()) iconButton(R.drawable.ic_mic, "語音搜尋") { host.startVoice { text -> input.setText(text); submit() } }
         val q = arguments?.getString("q")
-        warmer = ClearanceWarmer(list.parent as ViewGroup)
         if (!q.isNullOrBlank() && currentUrl == null) {
             input.setText(q)
             submit()
         } else if (currentUrl == null) {
             showMessage("輸入片名或演員搜尋")
         }
-        if (!isHidden) warmer?.start()
-    }
-
-    override fun onHiddenChanged(hidden: Boolean) {
-        super.onHiddenChanged(hidden)
-        if (!hidden) warmer?.start() // TV: the search section was opened
-    }
-
-    override fun onDestroyView() {
-        warmer?.release()
-        warmer = null
-        super.onDestroyView()
     }
 
     /** TV: entering the search screen starts in the search box. */
@@ -610,17 +595,7 @@ class SearchFragment : GridFragment() {
             input.setText("")
             input.hint = "「$q」的搜尋結果　·　輸入新的關鍵字"
         }
-        val url = BrowseParser.searchUrl(q)
-        val w = warmer
-        if (w != null && w.running) {
-            // The check started while typing is almost done: wait for it, then search.
-            currentUrl = url
-            showLoading("安全驗證中…")
-            // Passed: search goes straight through. Not passed in time: the full-screen check opens.
-            w.waitFor { if (view != null && currentUrl == url) load(url) }
-            return
-        }
-        load(url)
+        load(BrowseParser.searchUrl(q))
     }
 
     override fun emptyText() = "找不到「$lastQuery」相關的影片"

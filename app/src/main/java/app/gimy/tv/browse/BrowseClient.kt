@@ -26,20 +26,6 @@ class BrowseClient(private val userAgent: String) {
         private val cache = LinkedHashMap<String, Cached>()
         private const val CACHE_MS = 5 * 60 * 1000L
         private const val CACHE_MAX = 40
-
-        /** Last time a search page (or the check) got through Cloudflare (elapsed realtime, 0 = never). */
-        @Volatile var clearanceOkAt = 0L
-
-        /** Passed recently: no need to check again before a search. */
-        fun clearanceRecent(windowMs: Long = 10 * 60_000L): Boolean =
-            clearanceOkAt > 0 && android.os.SystemClock.elapsedRealtime() - clearanceOkAt < windowMs
-
-        fun markClearanceOk() {
-            clearanceOkAt = android.os.SystemClock.elapsedRealtime()
-        }
-
-        /** Small page behind the same Cloudflare rule as search (no search is run, so no 5 s limit). */
-        const val CHECK_URL = BrowseParser.SITE + "/index.php/ajax/suggest?mid=1&wd=a&limit=1"
     }
 
     fun load(url: String, useCache: Boolean = true): ListPage {
@@ -61,7 +47,6 @@ class BrowseClient(private val userAgent: String) {
                 ?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
             if (BrowseParser.isChallenge(code, conn.getHeaderField("cf-mitigated"), body)) throw ChallengeException(url)
             if (code !in 200..299) throw IOException("連線失敗（HTTP $code）")
-            if (search) markClearanceOk()
             if (search && BrowseParser.isRateLimited(body)) throw RateLimitedException()
             val page = BrowseParser.parse(body, conn.url.toString())
             if (!search) synchronized(cache) {
@@ -69,33 +54,6 @@ class BrowseClient(private val userAgent: String) {
                 while (cache.size > CACHE_MAX) cache.remove(cache.keys.first())
             }
             return page
-        } finally {
-            conn.disconnect()
-        }
-    }
-
-    /**
-     * Is the WebView's cf_clearance still accepted? One small request (no
-     * cookie: false at once). Network errors count as "unknown" -> false.
-     */
-    fun clearanceValid(): Boolean {
-        val cookie = clearanceCookie(CHECK_URL) ?: return false
-        val conn = (URL(CHECK_URL).openConnection() as HttpURLConnection).apply {
-            connectTimeout = 8_000
-            readTimeout = 8_000
-            setRequestProperty("User-Agent", userAgent)
-            setRequestProperty("Accept", "application/json,text/html")
-            setRequestProperty("Cookie", cookie)
-        }
-        return try {
-            val code = conn.responseCode
-            val body = (if (code in 200..299) conn.inputStream else conn.errorStream)
-                ?.bufferedReader(Charsets.UTF_8)?.use { it.readText().take(4096) }.orEmpty()
-            val ok = !BrowseParser.isChallenge(code, conn.getHeaderField("cf-mitigated"), body)
-            if (ok) markClearanceOk()
-            ok
-        } catch (e: Exception) {
-            false
         } finally {
             conn.disconnect()
         }

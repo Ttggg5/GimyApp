@@ -707,7 +707,6 @@ class VerifyActivity : AppCompatActivity() {
             }
             htmlUrl = url
             CookieManager.getInstance().flush()
-            BrowseClient.markClearanceOk()
             setResult(RESULT_OK)
             finish()
         }
