@@ -52,7 +52,30 @@ class FavoriteStore(context: Context) {
 
     fun add(f: Favorite) = save(listOf(f) + list().filter { it.key != f.key })
 
-    fun remove(key: String) = save(list().filter { it.key != key })
+    fun remove(key: String) {
+        save(list().filter { it.key != key })
+        saveRemoved(removed() + (key to System.currentTimeMillis()))
+    }
+
+    /** Removed shows and when (so that syncing does not bring them back). */
+    fun removed(): Map<String, Long> = try {
+        val o = JSONObject(prefs.getString(REMOVED, "{}")!!)
+        o.keys().asSequence().associateWith { o.optLong(it) }
+    } catch (e: Exception) {
+        emptyMap()
+    }
+
+    /** The result of a sync. */
+    fun replaceAll(items: List<Favorite>, removed: Map<String, Long>) {
+        save(items)
+        saveRemoved(removed)
+    }
+
+    private fun saveRemoved(m: Map<String, Long>) {
+        val o = JSONObject()
+        m.entries.sortedByDescending { it.value }.take(MAX_REMOVED).forEach { o.put(it.key, it.value) }
+        prefs.edit().putString(REMOVED, o.toString()).apply()
+    }
 
     /** The show's address changed (the site moved). */
     fun rebase(key: String, url: String) = save(list().map { if (it.key == key) it.copy(url = url) else it })
@@ -82,5 +105,7 @@ class FavoriteStore(context: Context) {
 
     private companion object {
         const val KEY = "items"
+        const val REMOVED = "removed"
+        const val MAX_REMOVED = 200
     }
 }

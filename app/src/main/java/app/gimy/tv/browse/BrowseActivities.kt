@@ -43,6 +43,10 @@ import app.gimy.tv.GimyApplication
 import app.gimy.tv.MainActivity
 import app.gimy.tv.R
 import app.gimy.tv.UpdateManager
+import app.gimy.tv.cast.CastClient
+import app.gimy.tv.cast.CastDevice
+import app.gimy.tv.sync.SyncClient
+import app.gimy.tv.sync.SyncHost
 import app.gimy.tv.player.AdFilter
 import app.gimy.tv.ui.OptionSheet
 import org.json.JSONObject
@@ -286,6 +290,11 @@ class BrowseActivity : BaseBrowseActivity() {
     override fun onResume() {
         super.onResume()
         if (::updater.isInitialized) updater.onResume()
+        if (::dests.isInitialized) {
+            // TV: a phone may send favourites / history while this screen is open.
+            if (isTv) SyncHost.onChanged = { showSynced() }
+            else SyncClient.auto(this) { _, changed -> if (changed) showSynced() }
+        }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -311,6 +320,100 @@ class BrowseActivity : BaseBrowseActivity() {
     }
 
     private fun currentFragment() = supportFragmentManager.findFragmentByTag("dest$current")
+
+    override fun onPause() {
+        if (isTv) SyncHost.onChanged = null
+        super.onPause()
+    }
+
+    /** Favourites / history changed by a sync: update what is on screen. */
+    private fun showSynced() {
+        if (isFinishing || isDestroyed || supportFragmentManager.isStateSaved) return
+        supportFragmentManager.fragments.forEach {
+            when (it) {
+                is FavoritesFragment, is HistoryFragment -> (it as ListFragment).refresh()
+                is HomeFragment -> it.historyChanged()
+            }
+        }
+        app.gimy.tv.SiteMigration.start(this) // entries from a device still on the old domain
+    }
+
+    /** Phone: "與電視同步". */
+    fun openSync() {
+        val tv = SyncClient.savedTv(this) ?: return chooseSyncTv()
+        val at = SyncClient.lastSyncAt(this)
+        val when_ = if (at > 0) "上次同步：" + java.text.SimpleDateFormat("M/d HH:mm", java.util.Locale.TAIWAN).format(java.util.Date(at)) else ""
+        OptionSheet.show(
+            this, "與電視同步", "已配對「${tv.name}」。打開 App 時會自動同步（電視上的 App 要開著）。\n$when_",
+            listOf(
+                OptionSheet.Option("立即同步", R.drawable.ic_refresh) {
+                    Toast.makeText(this, "同步中…", Toast.LENGTH_SHORT).show()
+                    SyncClient.auto(this, force = true) { result, changed ->
+                        if (changed) showSynced()
+                        if (result == SyncClient.Result.NOT_PAIRED || result == SyncClient.Result.DENIED) pairWith(tv)
+                        else syncMessage(result)
+                    }
+                },
+                OptionSheet.Option("換一台電視…", R.drawable.ic_tv) { chooseSyncTv() },
+                OptionSheet.Option("停止自動同步", R.drawable.ic_close) {
+                    SyncClient.forget(this)
+                    Toast.makeText(this, "已停止同步", Toast.LENGTH_SHORT).show()
+                },
+            ),
+        )
+    }
+
+    private fun chooseSyncTv() {
+        var searching: android.app.Dialog? = null
+        val cancel = CastClient.discover(this) { found ->
+            searching?.dismiss()
+            if (isFinishing) return@discover
+            val options = found.map { d -> OptionSheet.Option(d.name, R.drawable.ic_tv, detail = d.host) { pairWith(d) } } +
+                OptionSheet.Option("輸入電視的 IP 位址…", R.drawable.ic_text_size) { askSyncAddress() }
+            OptionSheet.show(
+                this, "選擇要同步的電視",
+                if (found.isEmpty()) "找不到電視。請在電視上打開 Gimy TV，並確認和手機連在同一個 Wi-Fi。" else null,
+                options,
+            )
+        }
+        searching = OptionSheet.show(this, "與電視同步", "正在尋找同一個 Wi-Fi 上的 Gimy TV…",
+            listOf(OptionSheet.Option("取消", R.drawable.ic_close) { cancel() }))
+    }
+
+    private fun askSyncAddress() {
+        OptionSheet.input(
+            this, "電視的 IP 位址", "例如 192.168.1.20（電視：更多 → 在其他裝置播放）",
+            imeAction = android.view.inputmethod.EditorInfo.IME_ACTION_GO,
+            actions = listOf(
+                OptionSheet.InputAction("取消") {},
+                OptionSheet.InputAction("連線", R.drawable.ic_tv, primary = true) { text ->
+                    val d = CastClient.parseAddress(text)
+                    if (d == null) Toast.makeText(this, "位址格式不正確", Toast.LENGTH_SHORT).show() else pairWith(d)
+                },
+            ),
+        )
+    }
+
+    private fun pairWith(tv: CastDevice) {
+        Toast.makeText(this, "正在連線 ${tv.name}…", Toast.LENGTH_SHORT).show()
+        SyncClient.pair(this, tv, waiting = {
+            Toast.makeText(this, "請在電視上按「允許」", Toast.LENGTH_LONG).show()
+        }) { result, changed ->
+            if (changed) showSynced()
+            syncMessage(result)
+        }
+    }
+
+    private fun syncMessage(result: SyncClient.Result) {
+        val text = when (result) {
+            SyncClient.Result.DONE -> "同步完成"
+            SyncClient.Result.DENIED -> "電視拒絕了同步"
+            SyncClient.Result.NOT_PAIRED -> "電視上沒有按「允許」，請再試一次"
+            SyncClient.Result.OLD_TV -> "請先更新電視上的 Gimy TV"
+            SyncClient.Result.UNREACHABLE -> "連不上電視。請確認電視上的 Gimy TV 開著、在同一個 Wi-Fi"
+        }
+        Toast.makeText(applicationContext, text, Toast.LENGTH_LONG).show()
+    }
 
     /** "重新整理": the section on screen loads again from the site. */
     private fun refreshCurrent() {
@@ -464,6 +567,20 @@ class BrowseActivity : BaseBrowseActivity() {
             }
         }
         if (isTv) o += OptionSheet.Option("重新整理", R.drawable.ic_refresh, detail = dests.getOrNull(current)?.label) { refreshCurrent() }
+        if (isTv) {
+            val phones = SyncHost.phones(this)
+            if (phones.isNotEmpty()) o += OptionSheet.Option("同步的手機", R.drawable.ic_swap, detail = phones.values.joinToString("、")) {
+                OptionSheet.show(
+                    this, "同步的手機", "這些手機可以同步最愛和觀看紀錄：${phones.values.joinToString("、")}",
+                    listOf(
+                        OptionSheet.Option("全部取消配對", R.drawable.ic_delete) { SyncHost.forgetAll(this) },
+                        OptionSheet.Option("返回", R.drawable.ic_close),
+                    ),
+                )
+            }
+        } else {
+            o += OptionSheet.Option("與電視同步", R.drawable.ic_swap, detail = SyncClient.savedTv(this)?.name ?: "最愛和觀看紀錄") { openSync() }
+        }
         o += OptionSheet.Option("檢查更新", R.drawable.ic_update, detail = "v${updater.currentVersion}") { updater.checkNow() }
         o += OptionSheet.Option("操作說明", R.drawable.ic_help) { showHelp() }
         o += OptionSheet.Option("離開", R.drawable.ic_exit) { finish() }

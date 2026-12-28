@@ -46,6 +46,8 @@ class GimyApplication : Application(), ImageLoaderFactory {
         private set
     /** Activities on screen (a set, not a counter: robust to unbalanced callbacks). */
     private val visible = java.util.Collections.newSetFromMap(java.util.WeakHashMap<android.app.Activity, Boolean>())
+    /** The screen in front (for the sync question). */
+    private var front = java.lang.ref.WeakReference<android.app.Activity>(null)
 
     override fun onCreate() {
         super.onCreate()
@@ -59,7 +61,9 @@ class GimyApplication : Application(), ImageLoaderFactory {
             override fun onActivityStopped(a: android.app.Activity) = gone(a)
 
             override fun onActivityCreated(a: android.app.Activity, b: android.os.Bundle?) = Unit
-            override fun onActivityResumed(a: android.app.Activity) = Unit
+            override fun onActivityResumed(a: android.app.Activity) {
+                front = java.lang.ref.WeakReference(a)
+            }
             override fun onActivityPaused(a: android.app.Activity) = Unit
             override fun onActivitySaveInstanceState(a: android.app.Activity, b: android.os.Bundle) = Unit
             override fun onActivityDestroyed(a: android.app.Activity) = gone(a)
@@ -84,6 +88,7 @@ class GimyApplication : Application(), ImageLoaderFactory {
                     .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
             )
         }
+        server.onSync = { app.gimy.tv.sync.SyncHost.handle(this, it, front.get()) }
         runCatching { server.start() }.onSuccess { castServer = server }
     }
 

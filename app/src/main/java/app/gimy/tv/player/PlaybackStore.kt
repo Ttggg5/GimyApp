@@ -25,6 +25,8 @@ class PlaybackStore(context: Context) {
         private const val LINE = "line:"
         private const val HISTORY = "history"
         private const val MAX_HISTORY = 60
+        private const val REMOVED = "history_removed"
+        private const val MAX_REMOVED = 200
     }
 
     /** Saved position in ms, or 0 when there is nothing worth resuming. */
@@ -44,8 +46,9 @@ class PlaybackStore(context: Context) {
         prune()
     }
 
+    /** Watched to the end. Kept as "position 0" with its time, so that syncing does not bring the old one back. */
     fun clearPosition(pageUrl: String) {
-        prefs.edit().remove(POS + pageUrl).apply()
+        prefs.edit().putString(POS + pageUrl, "0,0,${System.currentTimeMillis()}").apply()
     }
 
     fun preferredSid(vodId: Long?): Int? =
@@ -97,15 +100,49 @@ class PlaybackStore(context: Context) {
     }
 
     fun removeHistory(vodId: Long) {
-        val keep = history().filter { it.vodId != vodId }
+        prefs.edit()
+            .putString(HISTORY, json(history().filter { it.vodId != vodId }))
+            .putString(REMOVED, removedJson(removedHistory() + (vodId.toString() to System.currentTimeMillis())))
+            .apply()
+    }
+
+    /** Removed shows (vod id) and when. */
+    fun removedHistory(): Map<String, Long> = try {
+        val o = JSONObject(prefs.getString(REMOVED, "{}")!!)
+        o.keys().asSequence().associateWith { o.optLong(it) }
+    } catch (e: Exception) {
+        emptyMap()
+    }
+
+    /** Raw resume positions: episode URL -> "position,duration,time". */
+    fun positions(): Map<String, String> =
+        prefs.all.entries.filter { it.key.startsWith(POS) && it.value is String }.associate { it.key.removePrefix(POS) to it.value as String }
+
+    /** The result of a sync. */
+    fun replaceSynced(history: List<HistoryEntry>, removed: Map<String, Long>, positions: Map<String, String>) {
+        val edit = prefs.edit()
+        positions.forEach { (url, v) -> edit.putString(POS + url, v) }
+        edit.putString(HISTORY, json(history.take(MAX_HISTORY)))
+        edit.putString(REMOVED, removedJson(removed))
+        edit.apply()
+        prune()
+    }
+
+    private fun json(items: List<HistoryEntry>): String {
         val out = JSONArray()
-        keep.forEach {
+        items.forEach {
             out.put(
                 JSONObject().put("vod", it.vodId).put("title", it.title).put("poster", it.poster ?: "")
                     .put("ep", it.episodeName).put("url", it.episodeUrl).put("t", it.updatedAt)
             )
         }
-        prefs.edit().putString(HISTORY, out.toString()).apply()
+        return out.toString()
+    }
+
+    private fun removedJson(m: Map<String, Long>): String {
+        val o = JSONObject()
+        m.entries.sortedByDescending { it.value }.take(MAX_REMOVED).forEach { o.put(it.key, it.value) }
+        return o.toString()
     }
 
     /** Episode addresses changed (the site moved): [current] gives the new one for history and positions. */

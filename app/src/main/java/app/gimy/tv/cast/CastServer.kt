@@ -7,8 +7,8 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import org.json.JSONObject
-import java.io.BufferedReader
-import java.io.InputStreamReader
+import java.io.BufferedInputStream
+import java.io.ByteArrayOutputStream
 import java.net.Inet4Address
 import java.net.InetAddress
 import java.net.InetSocketAddress
@@ -36,6 +36,7 @@ interface RemotePlayer {
  *   POST /play     {url, position, source?} -> plays an episode page natively
  *                  (source: the phone serves its downloaded copy, see PhoneStream)
  *   POST /control  {action, value}      -> toggle / play / pause / seek / seekTo / next / prev / stop
+ *   POST /sync     {key, name, ask, data} -> favourites / history with a paired phone (see sync/SyncHost)
  */
 class CastServer(
     private val context: Context,
@@ -44,6 +45,7 @@ class CastServer(
     companion object {
         const val SERVICE_TYPE = "_gimytv._tcp."
         const val DEFAULT_PORT = 8765
+        private const val MAX_BODY = 1 shl 20
 
         /** The player currently shown (set by PlayerActivity). */
         @Volatile var player: RemotePlayer? = null
@@ -65,6 +67,9 @@ class CastServer(
             emptyList()
         }
     }
+
+    /** Answers POST /sync on the main thread: (HTTP status, body). */
+    var onSync: ((JSONObject) -> Pair<Int, JSONObject>)? = null
 
     private val main = Handler(Looper.getMainLooper())
     private var socket: ServerSocket? = null
@@ -120,27 +125,28 @@ class CastServer(
         c.use { sock ->
             sock.soTimeout = 5000
             if (!isLocal(sock.inetAddress)) return respond(sock, 403, JSONObject().put("error", "local network only"))
-            val reader = BufferedReader(InputStreamReader(sock.getInputStream(), Charsets.UTF_8))
-            val requestLine = reader.readLine() ?: return
+            val input = BufferedInputStream(sock.getInputStream())
+            val requestLine = readLine(input) ?: return
             val parts = requestLine.split(' ')
             if (parts.size < 2) return respond(sock, 400, JSONObject().put("error", "bad request"))
             val method = parts[0]
             val path = parts[1].substringBefore('?')
             var length = 0
             while (true) {
-                val h = reader.readLine() ?: break
+                val h = readLine(input) ?: break
                 if (h.isEmpty()) break
                 if (h.startsWith("Content-Length:", ignoreCase = true)) length = h.substringAfter(':').trim().toIntOrNull() ?: 0
             }
+            if (length > MAX_BODY) return respond(sock, 400, JSONObject().put("error", "too large"))
             val body = if (length > 0) {
-                val buf = CharArray(minOf(length, 64 * 1024))
+                val buf = ByteArray(length)
                 var read = 0
-                while (read < buf.size) {
-                    val n = reader.read(buf, read, buf.size - read)
+                while (read < length) {
+                    val n = input.read(buf, read, length - read)
                     if (n < 0) break
                     read += n
                 }
-                runCatching { JSONObject(String(buf, 0, read)) }.getOrElse { JSONObject() }
+                runCatching { JSONObject(String(buf, 0, read, Charsets.UTF_8)) }.getOrElse { JSONObject() }
             } else JSONObject()
 
             when ("$method $path") {
@@ -169,8 +175,24 @@ class CastServer(
                     val ok = onMain { player?.let { it.remoteControl(action, value); true } } ?: false
                     respond(sock, if (ok) 200 else 409, JSONObject().put("ok", ok))
                 }
+                "POST /sync" -> {
+                    val handler = onSync ?: return respond(sock, 404, JSONObject().put("error", "not found"))
+                    val (code, reply) = onMain { handler(body) } ?: (500 to JSONObject().put("error", "busy"))
+                    respond(sock, code, reply)
+                }
                 else -> respond(sock, 404, JSONObject().put("error", "not found"))
             }
+        }
+    }
+
+    private fun readLine(input: BufferedInputStream): String? {
+        val out = ByteArrayOutputStream()
+        while (true) {
+            val b = input.read()
+            if (b < 0) return if (out.size() == 0) null else out.toString("UTF-8")
+            if (b == '\n'.code) return out.toString("UTF-8").trimEnd('\r')
+            out.write(b)
+            if (out.size() > 8192) return null
         }
     }
 
@@ -188,7 +210,7 @@ class CastServer(
 
     private fun respond(sock: Socket, code: Int, json: JSONObject) {
         val body = json.toString().toByteArray(Charsets.UTF_8)
-        val status = when (code) { 200 -> "OK"; 400 -> "Bad Request"; 403 -> "Forbidden"; 404 -> "Not Found"; else -> "Conflict" }
+        val status = when (code) { 200 -> "OK"; 400 -> "Bad Request"; 403 -> "Forbidden"; 404 -> "Not Found"; 409 -> "Conflict"; else -> "Error" }
         val head = "HTTP/1.1 $code $status\r\nContent-Type: application/json; charset=utf-8\r\n" +
             "Content-Length: ${body.size}\r\nConnection: close\r\n\r\n"
         runCatching {

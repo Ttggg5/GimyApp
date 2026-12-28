@@ -92,6 +92,25 @@ object CastClient {
     fun control(d: CastDevice, action: String, value: Long = 0) =
         request(d, "POST", "/control", JSONObject().put("action", action).put("value", value))
 
+    /** POST /sync: the HTTP status matters (403 = not allowed yet, 404 = the TV's app is too old). */
+    fun sync(d: CastDevice, body: JSONObject): Pair<Int, JSONObject> {
+        val c = (URL(d.base + "/sync").openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"
+            connectTimeout = 3000
+            readTimeout = 8000
+            doOutput = true
+            setRequestProperty("Content-Type", "application/json; charset=utf-8")
+        }
+        try {
+            c.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+            val code = c.responseCode
+            val text = (if (code in 200..299) c.inputStream else c.errorStream)?.bufferedReader()?.use { it.readText() }.orEmpty()
+            return code to runCatching { JSONObject(text) }.getOrElse { JSONObject() }
+        } finally {
+            c.disconnect()
+        }
+    }
+
     private fun request(d: CastDevice, method: String, path: String, body: JSONObject?): JSONObject {
         val c = (URL(d.base + path).openConnection() as HttpURLConnection).apply {
             requestMethod = method
