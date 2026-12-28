@@ -1,0 +1,852 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>劇迷Gimy - 高清追劇首選</title>
+<meta name="description" content="劇迷Gimy，提供電影、電視劇、動漫與綜藝線上看，涵蓋陸劇、韓劇、日劇、台劇與歐美劇集。瀏覽影劇分類與熱門排行，找到下一部想看的作品。">
+<link rel="canonical" href="https://gimy.as/">
+<meta name="robots" content="max-image-preview:large">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="劇迷Gimy">
+<meta property="og:title" content="劇迷Gimy - 高清追劇首選">
+<meta property="og:description" content="劇迷Gimy，提供電影、電視劇、動漫與綜藝線上看，涵蓋陸劇、韓劇、日劇、台劇與歐美劇集。瀏覽影劇分類與熱門排行，找到下一部想看的作品。">
+<meta property="og:url" content="https://gimy.as/">
+<meta property="og:image" content="https://gimy.as/images/ogimage.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#ffffff">
+<link rel="icon" href="/favicon.ico" type="image/x-icon">
+<link rel="icon" href="/favicon.png" type="image/png" sizes="48x48">
+<link rel="icon" href="/android-chrome-192x192.png" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180">
+<link rel="manifest" href="/manifest.json">
+<link rel="stylesheet" href="/template/gimy/css/main.css?v=21">
+<script src="/template/gimy/js/head.js?v=21"></script>
+<script src="/template/gimy/js/app.js?v=21" defer fetchpriority="high"></script>
+</head>
+<body>
+<header class="header">
+  <div class="header__left">
+    <button type="button" class="icon-btn icon-btn--search-close" data-search-close aria-label="關閉搜尋"><span class="ico ico--back"></span></button>
+    <button type="button" class="icon-btn" data-sidebar-toggle aria-label="切換側邊欄"><span class="ico ico--menu"></span></button>
+    <a class="logo" href="/"><img class="logo__img" src="/template/gimy/img/logow.png?v=1" alt="劇迷Gimy" width="100" height="36"></a>
+  </div>
+  <div class="header__center">
+    <form class="search" action="/search/-------------.html" method="get" role="search" data-search-form>
+      <span class="search__icon ico ico--search"></span>
+      <input type="search" name="wd" class="search__input" placeholder="搜尋影片..." aria-label="搜尋影片" required value="">
+      <button type="submit" class="search__submit" aria-label="搜尋"><span class="ico ico--search"></span></button>
+    </form>
+  </div>
+  <div class="header__right">
+    <button type="button" class="icon-btn icon-btn--search-mobile" data-search-open aria-label="搜尋"><span class="ico ico--search"></span></button>
+    <button type="button" class="icon-btn icon-btn--zh" data-zh-toggle aria-label="切換簡繁體" title="切換簡繁體"><span data-zh-short>簡</span></button>
+    <button type="button" class="icon-btn" data-theme-toggle aria-label="切換深淺色主題"><span class="ico ico--theme"></span></button>
+    <span data-header-user><a class="header__login" href="/user/login.html" aria-label="登入"><span class="ico ico--user"></span><span>登入</span></a></span>
+  </div>
+</header>
+<div class="sidebar__backdrop" data-sidebar-backdrop></div>
+<nav class="sidebar" aria-label="主選單">
+  <div class="sidebar__group">
+    <a class="sidebar__item active" href="/"><span class="ico ico--home"></span><span>首頁</span></a>
+    <a class="sidebar__item" href="/label/top.html"><span class="ico ico--fire"></span><span>排行榜</span></a>
+  </div>
+  <div class="sidebar__group">
+    <div class="sidebar__label">分類</div>
+    <a class="sidebar__item" href="/type/2.html"><span class="cat-ico cat-ico--tv"></span><span>電視劇</span></a>
+    <a class="sidebar__item auth-only" href="/type/1.html"><span class="cat-ico cat-ico--movie"></span><span>電影</span></a>
+    <a class="sidebar__item" href="/type/4.html"><span class="cat-ico cat-ico--anime"></span><span>動漫</span></a>
+    <a class="sidebar__item" href="/type/29.html"><span class="cat-ico cat-ico--mic"></span><span>綜藝</span></a>
+    <a class="sidebar__item" href="/type/13.html"><span class="cat-badge" aria-hidden="true" data-badge="陸"></span><span>陸劇</span></a>
+    <a class="sidebar__item" href="/type/20.html"><span class="cat-badge" aria-hidden="true" data-badge="韓"></span><span>韓劇</span></a>
+    <a class="sidebar__item auth-only" href="/type/16.html"><span class="cat-badge" aria-hidden="true" data-badge="美"></span><span>美劇</span></a>
+    <a class="sidebar__item" href="/type/15.html"><span class="cat-badge" aria-hidden="true" data-badge="日"></span><span>日劇</span></a>
+    <a class="sidebar__item" href="/type/14.html"><span class="cat-badge" aria-hidden="true" data-badge="台"></span><span>台劇</span></a>
+    <a class="sidebar__item" href="/type/21.html"><span class="cat-badge" aria-hidden="true" data-badge="港"></span><span>港劇</span></a>
+    <a class="sidebar__item" href="/type/34.html"><span class="cat-ico cat-ico--short"></span><span>短劇</span></a>
+    <a class="sidebar__item" href="/type/38.html"><span class="cat-ico cat-ico--default"></span><span>AI短劇</span></a>
+    <a class="sidebar__item auth-only" href="/type/31.html"><span class="cat-ico cat-ico--globe"></span><span>海外劇</span></a>
+    <a class="sidebar__item auth-only" href="/type/22.html"><span class="cat-ico cat-ico--default"></span><span>紀錄片</span></a>
+  </div>
+  <div class="sidebar__group">
+    <button type="button" class="sidebar__item" data-zh-toggle><span class="ico ico--zh"></span><span data-zh-label>簡體中文</span></button>
+    <button type="button" class="sidebar__item" data-theme-toggle>
+      <span class="ico ico--theme"></span><span class="theme-label--dark">深色主題</span><span class="theme-label--light">淺色主題</span>
+    </button>
+  </div>
+</nav>
+<main class="main" id="main">
+  <nav class="chips strip" aria-label="分類捷徑">
+    <a class="chip active" href="/">首頁</a>
+    <a class="chip" href="/type/2.html">電視劇</a>
+    <a class="chip auth-only" href="/type/1.html">電影</a>
+    <a class="chip" href="/type/4.html">動漫</a>
+    <a class="chip" href="/type/29.html">綜藝</a>
+    <a class="chip" href="/label/top.html">排行</a>
+  </nav>
+  <h1 class="sr-only">劇迷Gimy - 高清追劇首選</h1>
+  <section class="section">
+    <div class="section__head sr-only">
+      <h2 class="section__title">精選推薦</h2>
+    </div>
+    <div class="grid">
+      <article class="card card--c2">
+        <div class="card__thumb">
+          <img src="https://imgs.1777cdn.com/upload/vod/20261226-1/343abd7afe4d46b0023a8f95f6f44773.gif" srcset="/pic/140/imgs/20261226-1/343abd7afe4d46b0023a8f95f6f44773.webp 140w, /pic/240/imgs/20261226-1/343abd7afe4d46b0023a8f95f6f44773.webp 240w, /pic/400/imgs/20261226-1/343abd7afe4d46b0023a8f95f6f44773.webp 400w" sizes="(max-width: 640px) 31vw, 12vw" alt="哈利·波特與魔法石第1季" width="200" height="300" loading="eager" fetchpriority="high" decoding="async" referrerpolicy="no-referrer">
+          <span class="card__badge">更新至02</span>
+        </div>
+        <h3 class="card__title"><a href="/watch/gz3PROv0qF0">哈利·波特與魔法石第1季 哈利波特：神秘的魔法石</a></h3>
+        <p class="card__meta">多米尼克·麥克勞克林,阿拉貝拉·斯坦頓,阿拉斯泰爾·斯托特,約翰·李斯高,珍妮特·麥克蒂爾</p>
+      </article>
+      <article class="card card--c6">
+        <div class="card__thumb">
+          <img src="https://imgs.1777cdn.com/upload/vod/20261211-1/9cd500eb8becf4826daffee339b8d70d.jpg" srcset="/pic/140/imgs/20261211-1/9cd500eb8becf4826daffee339b8d70d.webp 140w, /pic/240/imgs/20261211-1/9cd500eb8becf4826daffee339b8d70d.webp 240w, /pic/400/imgs/20261211-1/9cd500eb8becf4826daffee339b8d70d.webp 400w" sizes="(max-width: 640px) 31vw, 12vw" alt="夢響年代" width="200" height="300" loading="eager" decoding="async" referrerpolicy="no-referrer">
+          <span class="card__badge">更新第22集</span>
+        </div>
+        <h3 class="card__title"><a href="/watch/VZXUgzkNDeW">夢響年代</a></h3>
+        <p class="card__meta">宋慧喬,孔劉,金雪炫,車勝元,李荷妮,金正宇,羅文姬,金國熙</p>
+      </article>
+      <article class="card card--c7">
+        <div class="card__thumb">
+          <img src="https://imgs.1777cdn.com/upload/vod/20261225-1/79c8acf580bfcbca5c6d0c836ea4158f.webp" srcset="/pic/140/imgs/20261225-1/79c8acf580bfcbca5c6d0c836ea4158f.webp 140w, /pic/240/imgs/20261225-1/79c8acf580bfcbca5c6d0c836ea4158f.webp 240w, /pic/400/imgs/20261225-1/79c8acf580bfcbca5c6d0c836ea4158f.webp 400w" sizes="(max-width: 640px) 31vw, 12vw" alt="明日樂園" width="200" height="300" loading="eager" decoding="async" referrerpolicy="no-referrer">
+          <span class="card__badge">更新至08集</span>
+        </div>
+        <h3 class="card__title"><a href="/watch/eoH3ooHoQYb">明日樂園</a></h3>
+        <p class="card__meta">鍾楚曦,尹昉,敖子逸,張雅欽,黃曉明,鄭雲龍,王丹妮,饒嘉迪,王潤澤,葉瀏</p>
+      </article>
+      <article class="card card--c2">
+        <div class="card__thumb">
+          <img src="https://imgs.1777cdn.com/upload/vod/20261209-1/4db862286e06374d5133f8e7f6c95517.jpg" srcset="/pic/140/imgs/20261209-1/4db862286e06374d5133f8e7f6c95517.webp 140w, /pic/240/imgs/20261209-1/4db862286e06374d5133f8e7f6c95517.webp 240w, /pic/400/imgs/20261209-1/4db862286e06374d5133f8e7f6c95517.webp 400w" sizes="(max-width: 640px) 31vw, 12vw" alt="雲初令" width="200" height="300" loading="eager" decoding="async" referrerpolicy="no-referrer">
+          <span class="card__badge">已完結</span>
+        </div>
+        <h3 class="card__title"><a href="/watch/NCWyYQgmoch">雲初令</a></h3>
+        <p class="card__meta">虞書欣,張雲龍,張天陽,曾宥臻,邵芸,楊昆,劉家禕,閻必果,程泓鑫,林小宅</p>
+      </article>
+      <article class="card card--c4">
+        <div class="card__thumb">
+          <img src="https://imgs.1777cdn.com/upload/vod/20261216-1/0bcff4e8e30db6cfd997f09fd90f9a24.webp" srcset="/pic/140/imgs/20261216-1/0bcff4e8e30db6cfd997f09fd90f9a24.webp 140w, /pic/240/imgs/20261216-1/0bcff4e8e30db6cfd997f09fd90f9a24.webp 240w, /pic/400/imgs/20261216-1/0bcff4e8e30db6cfd997f09fd90f9a24.webp 400w" sizes="(max-width: 640px) 31vw, 12vw" alt="新聊齋" width="200" height="300" loading="eager" decoding="async" referrerpolicy="no-referrer">
+          <span class="card__badge">更新至30集</span>
+        </div>
+        <h3 class="card__title"><a href="/watch/TYMPQKf4Wwt">新聊齋</a></h3>
+        <p class="card__meta">張淼怡,常華森,葉祖新,林允,楊仕澤,陳瑤,陳若軒,李嘉琦,孫凡清,合詩雨</p>
+      </article>
+      <article class="card card--c1">
+        <div class="card__thumb">
+          <img src="https://imgs.1777cdn.com/upload/vod/20261224-1/53b7f16d6929b936b70af3be9d119d12.webp" srcset="/pic/140/imgs/20261224-1/53b7f16d6929b936b70af3be9d119d12.webp 140w, /pic/240/imgs/20261224-1/53b7f16d6929b936b70af3be9d119d12.webp 240w, /pic/400/imgs/20261224-1/53b7f16d6929b936b70af3be9d119d12.webp 400w" sizes="(max-width: 640px) 31vw, 12vw" alt="紫色大麗花" width="200" height="300" loading="eager" decoding="async" referrerpolicy="no-referrer">
+          <span class="card__badge">更新至06集</span>
+        </div>
+        <h3 class="card__title"><a href="/watch/wXpRpexzIYq">紫色大麗花</a></h3>
+        <p class="card__meta">賈靜雯,陳靖可,趙志偉,劉家禕,姜嫄,胡嘉欣,屠芷瑩,楊博瀟,王耀慶,王浩信</p>
+      </article>
+      <article class="card card--c1">
+        <div class="card__thumb">
+          <img src="https://imgs.1777cdn.com/upload/vod/20261218-1/14a815aac0c9bf61dc7fa77d8ee23c5a.webp" srcset="/pic/140/imgs/20261218-1/14a815aac0c9bf61dc7fa77d8ee23c5a.webp 140w, /pic/240/imgs/20261218-1/14a815aac0c9bf61dc7fa77d8ee23c5a.webp 240w, /pic/400/imgs/20261218-1/14a815aac0c9bf61dc7fa77d8ee23c5a.webp 400w" sizes="(max-width: 640px) 31vw, 12vw" alt="心訴" width="200" height="300" loading="eager" decoding="async" referrerpolicy="no-referrer">
+          <span class="card__badge">更新至22集</span>
+        </div>
+        <h3 class="card__title"><a href="/watch/DQXuPy47o9u">心訴</a></h3>
+        <p class="card__meta">王陽,孫千,謝可寅,塗松巖,代露娃,陳宇豪,阿如那,王和,許齡月,李晟</p>
+      </article>
+      <article class="card card--c5">
+        <div class="card__thumb">
+          <img src="https://imgs.1777cdn.com/upload/vod/20261204-1/20587aba4963593731a501c3da8011a0.webp" srcset="/pic/140/imgs/20261204-1/20587aba4963593731a501c3da8011a0.webp 140w, /pic/240/imgs/20261204-1/20587aba4963593731a501c3da8011a0.webp 240w, /pic/400/imgs/20261204-1/20587aba4963593731a501c3da8011a0.webp 400w" sizes="(max-width: 640px) 31vw, 12vw" alt="疾風勁草" width="200" height="300" loading="eager" decoding="async" referrerpolicy="no-referrer">
+          <span class="card__badge">已完結</span>
+        </div>
+        <h3 class="card__title"><a href="/watch/lKaDKBZ0dEA">疾風勁草</a></h3>
+        <p class="card__meta">郭京飛,宋茜,曹駿,惠英紅,黃覺,周冬雨,張晞臨,李欣澤,張晨光</p>
+      </article>
+      <article class="card card--c1">
+        <div class="card__thumb">
+          <img src="https://imgs.1777cdn.com/upload/vod/20261203-1/d882c7c4c5cd64e7cf5363f8774a8376.webp" srcset="/pic/140/imgs/20261203-1/d882c7c4c5cd64e7cf5363f8774a8376.webp 140w, /pic/240/imgs/20261203-1/d882c7c4c5cd64e7cf5363f8774a8376.webp 240w, /pic/400/imgs/20261203-1/d882c7c4c5cd64e7cf5363f8774a8376.webp 400w" sizes="(max-width: 640px) 31vw, 12vw" alt="此刻的生活" width="200" height="300" loading="eager" decoding="async" referrerpolicy="no-referrer">
+          <span class="card__badge">已完結</span>
+        </div>
+        <h3 class="card__title"><a href="/watch/k9UlnGBRU7r">此刻的生活</a></h3>
+        <p class="card__meta">唐嫣,俞飛鴻,古力娜扎,朱珠,張歆藝,於謹維,王自健,王曉晨,付辛博,鄔君梅</p>
+      </article>
+      <article class="card card--c4">
+        <div class="card__thumb">
+          <img src="https://imgs.1777cdn.com/upload/vod/20261104-1/97d49c8d16c923d0cb883995bd5367b1.webp" srcset="/pic/140/imgs/20261104-1/97d49c8d16c923d0cb883995bd5367b1.webp 140w, /pic/240/imgs/20261104-1/97d49c8d16c923d0cb883995bd5367b1.webp 240w, /pic/400/imgs/20261104-1/97d49c8d16c923d0cb883995bd5367b1.webp 400w" sizes="(max-width: 640px) 31vw, 12vw" alt="我的有罪之人" width="200" height="300" loading="eager" decoding="async" referrerpolicy="no-referrer">
+          <span class="card__badge">12集全</span>
+        </div>
+        <h3 class="card__title"><a href="/watch/KVFiny9L5p9">我的有罪之人 偽裝戀愛</a></h3>
+        <p class="card__meta">任時完,薛仁雅,金正賢,李多斌,金仁權</p>
+      </article>
+      <article class="card card--c7">
+        <div class="card__thumb">
+          <img src="https://imgs.1777cdn.com/upload/vod/20261021-1/8d68c6a3bdbb19f6c7e91a9db8bd1d3d.webp" srcset="/pic/140/imgs/20261021-1/8d68c6a3bdbb19f6c7e91a9db8bd1d3d.webp 140w, /pic/240/imgs/20261021-1/8d68c6a3bdbb19f6c7e91a9db8bd1d3d.webp 240w, /pic/400/imgs/20261021-1/8d68c6a3bdbb19f6c7e91a9db8bd1d3d.webp 400w" sizes="(max-width: 640px) 31vw, 12vw" alt="小城良方" width="200" height="300" loading="eager" decoding="async" referrerpolicy="no-referrer">
+          <span class="card__badge">更新至29集</span>
+        </div>
+        <h3 class="card__title"><a href="/watch/mIepWQNrYji">小城良方</a></h3>
+        <p class="card__meta">肖戰,倪大紅,姜妍,史彭元,菅紉姿,張國強,王彥霖,陳瑾,劉樺,姜宏波</p>
+      </article>
+      <article class="card card--c5">
+        <div class="card__thumb">
+          <img src="https://imgs.1777cdn.com/upload/vod/20261120-1/4c9a2db61348b04f8a4e1dcb1e51d80f.webp" srcset="/pic/140/imgs/20261120-1/4c9a2db61348b04f8a4e1dcb1e51d80f.webp 140w, /pic/240/imgs/20261120-1/4c9a2db61348b04f8a4e1dcb1e51d80f.webp 240w, /pic/400/imgs/20261120-1/4c9a2db61348b04f8a4e1dcb1e51d80f.webp 400w" sizes="(max-width: 640px) 31vw, 12vw" alt="兩京十五日" width="200" height="300" loading="eager" decoding="async" referrerpolicy="no-referrer">
+          <span class="card__badge">全26集</span>
+        </div>
+        <h3 class="card__title"><a href="/watch/ysUl8ccc9Qi">兩京十五日</a></h3>
+        <p class="card__meta">成毅,林更新,姜珮瑤,吳幸鍵,王和,陳數,張志堅,張國強,馬少驊,黃品沅</p>
+      </article>
+      <article class="card card--c4">
+        <div class="card__thumb">
+          <img src="https://imgs.1777cdn.com/upload/vod/20261108-1/8eea491b9e32b66ff7c7fa8cef831bf6.webp" srcset="/pic/140/imgs/20261108-1/8eea491b9e32b66ff7c7fa8cef831bf6.webp 140w, /pic/240/imgs/20261108-1/8eea491b9e32b66ff7c7fa8cef831bf6.webp 240w, /pic/400/imgs/20261108-1/8eea491b9e32b66ff7c7fa8cef831bf6.webp 400w" sizes="(max-width: 640px) 31vw, 12vw" alt="今天是太陽雨" width="200" height="300" loading="lazy" decoding="async" referrerpolicy="no-referrer">
+          <span class="card__badge">番綜05集全</span>
+        </div>
+        <h3 class="card__title"><a href="/watch/ilgTJMrGVYG">今天是太陽雨</a></h3>
+        <p class="card__meta">楊超越,董思成,丁嘉麗,田小潔,孫寧,劉佳璽,孫毓舒,陳天明,李雨真,張思敏</p>
+      </article>
+      <article class="card card--c7">
+        <div class="card__thumb">
+          <img src="https://imgs.1777cdn.com/upload/vod/20261010-1/bb1661a59b6d3e915db04d7f7bda7f04.webp" srcset="/pic/140/imgs/20261010-1/bb1661a59b6d3e915db04d7f7bda7f04.webp 140w, /pic/240/imgs/20261010-1/bb1661a59b6d3e915db04d7f7bda7f04.webp 240w, /pic/400/imgs/20261010-1/bb1661a59b6d3e915db04d7f7bda7f04.webp 400w" sizes="(max-width: 640px) 31vw, 12vw" alt="蒸蒸日上" width="200" height="300" loading="lazy" decoding="async" referrerpolicy="no-referrer">
+          <span class="card__badge">20集全</span>
+        </div>
+        <h3 class="card__title"><a href="/watch/xrdE6PGYp59">蒸蒸日上</a></h3>
+        <p class="card__meta">高葉,韓東君</p>
+      </article>
+      <article class="card card--c3">
+        <div class="card__thumb">
+          <img src="https://imgs.1777cdn.com/upload/vod/20261016-1/846404a85b46426b2a6273efa3e0ff52.webp" srcset="/pic/140/imgs/20261016-1/846404a85b46426b2a6273efa3e0ff52.webp 140w, /pic/240/imgs/20261016-1/846404a85b46426b2a6273efa3e0ff52.webp 240w, /pic/400/imgs/20261016-1/846404a85b46426b2a6273efa3e0ff52.webp 400w" sizes="(max-width: 640px) 31vw, 12vw" alt="嫁金釵" width="200" height="300" loading="lazy" decoding="async" referrerpolicy="no-referrer">
+          <span class="card__badge">27集全</span>
+        </div>
+        <h3 class="card__title"><a href="/watch/DBPDRB1eoaf">嫁金釵</a></h3>
+        <p class="card__meta">田曦薇 , 閆桉 , 劉小北 , 潘珺雅 , 代高政 , 尹文萱 , 鄭好 , 王一舟 , 毛林林 , 崔奕</p>
+      </article>
+      <article class="card card--c0">
+        <div class="card__thumb">
+          <img src="https://imgs.1777cdn.com/upload/vod/20261217-1/257e2142be28da85f15808d9de1e76a7.webp" srcset="/pic/140/imgs/20261217-1/257e2142be28da85f15808d9de1e76a7.webp 140w, /pic/240/imgs/20261217-1/257e2142be28da85f15808d9de1e76a7.webp 240w, /pic/400/imgs/20261217-1/257e2142be28da85f15808d9de1e76a7.webp 400w" sizes="(max-width: 640px) 31vw, 12vw" alt="隱瞞之事" width="200" height="300" loading="lazy" decoding="async" referrerpolicy="no-referrer">
+          <span class="card__badge">更新至16集</span>
+        </div>
+        <h3 class="card__title"><a href="/watch/xieygF81J8q">隱瞞之事</a></h3>
+        <p class="card__meta">陳曉,楊子姍,韓立,董晴,王自健,王硯輝,成泰燊,封蜜</p>
+      </article>
+      <article class="card card--c5">
+        <div class="card__thumb">
+          <img src="https://imgs.1777cdn.com/upload/vod/20261105-1/9d1547a9445ae166a5db97e15d6fe989.jpg" srcset="/pic/140/imgs/20261105-1/9d1547a9445ae166a5db97e15d6fe989.webp 140w, /pic/240/imgs/20261105-1/9d1547a9445ae166a5db97e15d6fe989.webp 240w, /pic/400/imgs/20261105-1/9d1547a9445ae166a5db97e15d6fe989.webp 400w" sizes="(max-width: 640px) 31vw, 12vw" alt="偉大的長征" width="200" height="300" loading="lazy" decoding="async" referrerpolicy="no-referrer">
+          <span class="card__badge">60集全</span>
+        </div>
+        <h3 class="card__title"><a href="/watch/sCcKxIXPC7P">偉大的長征</a></h3>
+        <p class="card__meta">楊旭文,王仁君</p>
+      </article>
+      <article class="card card--c2">
+        <div class="card__thumb">
+          <img src="https://imgs.1777cdn.com/upload/vod/20261216-1/93f789d4a1725b7af01ad4003269609d.webp" srcset="/pic/140/imgs/20261216-1/93f789d4a1725b7af01ad4003269609d.webp 140w, /pic/240/imgs/20261216-1/93f789d4a1725b7af01ad4003269609d.webp 240w, /pic/400/imgs/20261216-1/93f789d4a1725b7af01ad4003269609d.webp 400w" sizes="(max-width: 640px) 31vw, 12vw" alt="廣州風雲" width="200" height="300" loading="lazy" decoding="async" referrerpolicy="no-referrer">
+          <span class="card__badge">更新至26集</span>
+        </div>
+        <h3 class="card__title"><a href="/watch/dsWB5eCjhgZ">廣州風雲</a></h3>
+        <p class="card__meta">朱亞文,餘皚磊,張天愛,俞灝明,徐璐,文詠珊,蘆芳生,黎艾蒙</p>
+      </article>
+    </div>
+  </section>
+  <section class="section">
+    <div class="section__head">
+      <h2 class="section__title">熱門電視劇</h2>
+      <a class="section__more" href="/type/2.html">更多 ›</a>
+    </div>
+    <div class="grid">
+      <article class="card card--c4">
+        <div class="card__thumb">
+          <img src="https://imgs.1777cdn.com/upload/vod/20261216-1/0bcff4e8e30db6cfd997f09fd90f9a24.webp" srcset="/pic/140/imgs/20261216-1/0bcff4e8e30db6cfd997f09fd90f9a24.webp 140w, /pic/240/imgs/20261216-1/0bcff4e8e30db6cfd997f09fd90f9a24.webp 240w, /pic/400/imgs/20261216-1/0bcff4e8e30db6cfd997f09fd90f9a24.webp 400w" sizes="(max-width: 640px) 31vw, 12vw" alt="新聊齋" width="200" height="300" loading="lazy" decoding="async" referrerpolicy="no-referrer">
+          <span class="card__badge">更新至30集</span>
+        </div>
+        <h3 class="card__title"><a href="/watch/TYMPQKf4Wwt">新聊齋</a></h3>
+        <p class="card__meta">張淼怡,常華森,葉祖新,林允,楊仕澤,陳瑤,陳若軒,李嘉琦,孫凡清,合詩雨</p>
+      </article>
+      <article class="card card--c1">
+        <div class="card__thumb">
+          <img src="https://imgs.1777cdn.com/upload/vod/20261218-1/14a815aac0c9bf61dc7fa77d8ee23c5a.webp" srcset="/pic/140/imgs/20261218-1/14a815aac0c9bf61dc7fa77d8ee23c5a.webp 140w, /pic/240/imgs/20261218-1/14a815aac0c9bf61dc7fa77d8ee23c5a.webp 240w, /pic/400/imgs/20261218-1/14a815aac0c9bf61dc7fa77d8ee23c5a.webp 400w" sizes="(max-width: 640px) 31vw, 12vw" alt="心訴" width="200" height="300" loading="lazy" decoding="async" referrerpolicy="no-referrer">
+          <span class="card__badge">更新至22集</span>
+        </div>
+        <h3 class="card__title"><a href="/watch/DQXuPy47o9u">心訴</a></h3>
+        <p class="card__meta">王陽,孫千,謝可寅,塗松巖,代露娃,陳宇豪,阿如那,王和,許齡月,李晟</p>
+      </article>
+      <article class="card card--c6">
+        <div class="card__thumb">
+          <img src="https://imgs.1777cdn.com/upload/vod/20261211-1/9cd500eb8becf4826daffee339b8d70d.jpg" srcset="/pic/140/imgs/20261211-1/9cd500eb8becf4826daffee339b8d70d.webp 140w, /pic/240/imgs/20261211-1/9cd500eb8becf4826daffee339b8d70d.webp 240w, /pic/400/imgs/20261211-1/9cd500eb8becf4826daffee339b8d70d.webp 400w" sizes="(max-width: 640px) 31vw, 12vw" alt="夢響年代" width="200" height="300" loading="lazy" decoding="async" referrerpolicy="no-referrer">
+          <span class="card__badge">更新第22集</span>
+        </div>
+        <h3 class="card__title"><a href="/watch/VZXUgzkNDeW">夢響年代</a></h3>
+        <p class="card__meta">宋慧喬,孔劉,金雪炫,車勝元,李荷妮,金正宇,羅文姬,金國熙</p>
+      </article>
+      <article class="card card--c3">
+        <div class="card__thumb">
+          <img src="https://imgs.1777cdn.com/upload/vod/20261120-1/4e95a09e9af41919a4e4104a110e52fc.webp" srcset="/pic/140/imgs/20261120-1/4e95a09e9af41919a4e4104a110e52fc.webp 140w, /pic/240/imgs/20261120-1/4e95a09e9af41919a4e4104a110e52fc.webp 240w, /pic/400/imgs/20261120-1/4e95a09e9af41919a4e4104a110e52fc.webp 400w" sizes="(max-width: 640px) 31vw, 12vw" alt="好搭檔2" width="200" height="300" loading="lazy" decoding="async" referrerpolicy="no-referrer">
+          <span class="card__badge">更新第12集</span>
+        </div>
+        <h3 class="card__title"><a href="/watch/VqGLI03Vpu2">好搭檔2</a></h3>
+        <p class="card__meta">張娜拉,金惠奫,朴海鎮,表志勳</p>
+      </article>
+      <article class="card card--c2">
+        <div class="card__thumb">
+          <img src="https://imgs.1777cdn.com/upload/vod/20261209-1/4db862286e06374d5133f8e7f6c95517.jpg" srcset="/pic/140/imgs/20261209-1/4db862286e06374d5133f8e7f6c95517.webp 140w, /pic/240/imgs/20261209-1/4db862286e06374d5133f8e7f6c95517.webp 240w, /pic/400/imgs/20261209-1/4db862286e06374d5133f8e7f6c95517.webp 400w" sizes="(max-width: 640px) 31vw, 12vw" alt="雲初令" width="200" height="300" loading="lazy" decoding="async" referrerpolicy="no-referrer">
+          <span class="card__badge">已完結</span>
+        </div>
+        <h3 class="card__title"><a href="/watch/NCWyYQgmoch">雲初令</a></h3>
+        <p class="card__meta">虞書欣,張雲龍,張天陽,曾宥臻,邵芸,楊昆,劉家禕,閻必果,程泓鑫,林小宅</p>
+      </article>
+      <article class="card card--c0">
+        <div class="card__thumb">
+          <img src="https://imgs.1777cdn.com/upload/vod/20260920-1/3d49900e69667de000f7f82ca9239cdd.jpg" srcset="/pic/140/imgs/20260920-1/3d49900e69667de000f7f82ca9239cdd.webp 140w, /pic/240/imgs/20260920-1/3d49900e69667de000f7f82ca9239cdd.webp 240w, /pic/400/imgs/20260920-1/3d49900e69667de000f7f82ca9239cdd.webp 400w" sizes="(max-width: 640px) 31vw, 12vw" alt="蘭香如故" width="200" height="300" loading="lazy" decoding="async" referrerpolicy="no-referrer">
+          <span class="card__badge">團綜02集全</span>
+        </div>
+        <h3 class="card__title"><a href="/watch/LlXOV0IOKht">蘭香如故</a></h3>
+        <p class="card__meta">譚松韻,劉學義,李夢,鄭合惠子,郭柯宇,吳甜甜,葉青,蒲萄,宋芳園,李嘉鑫</p>
+      </article>
+      <article class="card card--c2">
+        <div class="card__thumb">
+          <img src="https://imgs.1777cdn.com/upload/vod/20261216-1/93f789d4a1725b7af01ad4003269609d.webp" srcset="/pic/140/imgs/20261216-1/93f789d4a1725b7af01ad4003269609d.webp 140w, /pic/240/imgs/20261216-1/93f789d4a1725b7af01ad4003269609d.webp 240w, /pic/400/imgs/20261216-1/93f789d4a1725b7af01ad4003269609d.webp 400w" sizes="(max-width: 640px) 31vw, 12vw" alt="廣州風雲" width="200" height="300" loading="lazy" decoding="async" referrerpolicy="no-referrer">
+          <span class="card__badge">更新至26集</span>
+        </div>
+        <h3 class="card__title"><a href="/watch/dsWB5eCjhgZ">廣州風雲</a></h3>
+        <p class="card__meta">朱亞文,餘皚磊,張天愛,俞灝明,徐璐,文詠珊,蘆芳生,黎艾蒙</p>
+      </article>
+      <article class="card card--c5">
+        <div class="card__thumb">
+          <img src="https://imgs.1777cdn.com/upload/vod/20261205-1/ae99bc96bbe4617a6745719f7c82eb0c.webp" srcset="/pic/140/imgs/20261205-1/ae99bc96bbe4617a6745719f7c82eb0c.webp 140w, /pic/240/imgs/20261205-1/ae99bc96bbe4617a6745719f7c82eb0c.webp 240w, /pic/400/imgs/20261205-1/ae99bc96bbe4617a6745719f7c82eb0c.webp 400w" sizes="(max-width: 640px) 31vw, 12vw" alt="天賦" width="200" height="300" loading="lazy" decoding="async" referrerpolicy="no-referrer">
+          <span class="card__badge">更新至08集</span>
+        </div>
+        <h3 class="card__title"><a href="/watch/i6XRH51tbbZ">天賦</a></h3>
+        <p class="card__meta">金宇彬,徐恩秀,林秀彬,韓時賢,徐現宇</p>
+      </article>
+      <article class="card card--c1">
+        <div class="card__thumb">
+          <img src="https://imgs.1777cdn.com/upload/vod/20261203-1/d882c7c4c5cd64e7cf5363f8774a8376.webp" srcset="/pic/140/imgs/20261203-1/d882c7c4c5cd64e7cf5363f8774a8376.webp 140w, /pic/240/imgs/20261203-1/d882c7c4c5cd64e7cf5363f8774a8376.webp 240w, /pic/400/imgs/20261203-1/d882c7c4c5cd64e7cf5363f8774a8376.webp 400w" sizes="(max-width: 640px) 31vw, 12vw" alt="此刻的生活" width="200" height="300" loading="lazy" decoding="async" referrerpolicy="no-referrer">
+          <span class="card__badge">已完結</span>
+        </div>
+        <h3 class="card__title"><a href="/watch/k9UlnGBRU7r">此刻的生活</a></h3>
+        <p class="card__meta">唐嫣,俞飛鴻,古力娜扎,朱珠,張歆藝,於謹維,王自健,王曉晨,付辛博,鄔君梅</p>
+      </article>
+      <article class="card card--c1">
+        <div class="card__thumb">
+          <img src="https://imgs.1777cdn.com/upload/vod/20261224-1/53b7f16d6929b936b70af3be9d119d12.webp" srcset="/pic/140/imgs/20261224-1/53b7f16d6929b936b70af3be9d119d12.webp 140w, /pic/240/imgs/20261224-1/53b7f16d6929b936b70af3be9d119d12.webp 240w, /pic/400/imgs/20261224-1/53b7f16d6929b936b70af3be9d119d12.webp 400w" sizes="(max-width: 640px) 31vw, 12vw" alt="紫色大麗花" width="200" height="300" loading="lazy" decoding="async" referrerpolicy="no-referrer">
+          <span class="card__badge">更新至06集</span>
+        </div>
+        <h3 class="card__title"><a href="/watch/wXpRpexzIYq">紫色大麗花</a></h3>
+        <p class="card__meta">賈靜雯,陳靖可,趙志偉,劉家禕,姜嫄,胡嘉欣,屠芷瑩,楊博瀟,王耀慶,王浩信</p>
+      </article>
+      <article class="card card--c2">
+        <div class="card__thumb">
+          <img src="https://imgs.1777cdn.com/upload/vod/20261224-1/2550505cb1bfb284493e5937df7882a1.jpg" srcset="/pic/140/imgs/20261224-1/2550505cb1bfb284493e5937df7882a1.webp 140w, /pic/240/imgs/20261224-1/2550505cb1bfb284493e5937df7882a1.webp 240w, /pic/400/imgs/20261224-1/2550505cb1bfb284493e5937df7882a1.webp 400w" sizes="(max-width: 640px) 31vw, 12vw" alt="聽見你的愛" width="200" height="300" loading="lazy" decoding="async" referrerpolicy="no-referrer">
+          <span class="card__badge">全24集</span>
+        </div>
+        <h3 class="card__title"><a href="/watch/AIA9sk0ZIO1">聽見你的愛</a></h3>
+        <p class="card__meta">鍾漢良,王曉晨,喬振宇,陳燃,冉旭,張美琪,陳向熙,寧心,陳麗娜,榮蓉</p>
+      </article>
+      <article class="card card--c1">
+        <div class="card__thumb">
+          <img src="https://imgs.1777cdn.com/upload/vod/20261208-1/6ef13b9eaface880f3bd908d958bd056.webp" srcset="/pic/140/imgs/20261208-1/6ef13b9eaface880f3bd908d958bd056.webp 140w, /pic/240/imgs/20261208-1/6ef13b9eaface880f3bd908d958bd056.webp 240w, /pic/400/imgs/20261208-1/6ef13b9eaface880f3bd908d958bd056.webp 400w" sizes="(max-width: 640px) 31vw, 12vw" alt="第二個信號" width="200" height="300" loading="lazy" decoding="async" referrerpolicy="no-referrer">
+          <span class="card__badge">更新至07</span>
+        </div>
+        <h3 class="card__title"><a href="/watch/JjRgwi4c1Rk">第二個信號 信號2</a></h3>
+        <p class="card__meta">李帝勳,金惠秀,趙震雄,安宰弘</p>
+      </article>
+      <article class="card card--c3">
+        <div class="card__thumb">
+          <img src="https://imgs.1777cdn.com/upload/vod/20261109-1/b613b69c4bce0fe85da5daac8591a5c5.webp" srcset="/pic/140/imgs/20261109-1/b613b69c4bce0fe85da5daac8591a5c5.webp 140w, /pic/240/imgs/20261109-1/b613b69c4bce0fe85da5daac8591a5c5.webp 240w, /pic/400/imgs/20261109-1/b613b69c4bce0fe85da5daac8591a5c5.webp 400w" sizes="(max-width: 640px) 31vw, 12vw" alt="問鼎仙途：踏碎仙凡" width="200" height="300" loading="lazy" decoding="async" referrerpolicy="no-referrer">
+          <span class="card__badge">已完結</span>
+        </div>
+        <h3 class="card__title"><a href="/watch/lTuQUXFEnZC">問鼎仙途：踏碎仙凡</a></h3>
+        <p class="card__meta">AI短劇 · 2026</p>
+      </article>
+      <article class="card card--c7">
+        <div class="card__thumb">
+          <img src="https://imgs.1777cdn.com/upload/vod/20261206-1/33bcdc0a5a74a666f10981cbfd7b2e62.webp" srcset="/pic/140/imgs/20261206-1/33bcdc0a5a74a666f10981cbfd7b2e62.webp 140w, /pic/240/imgs/20261206-1/33bcdc0a5a74a666f10981cbfd7b2e62.webp 240w, /pic/400/imgs/20261206-1/33bcdc0a5a74a666f10981cbfd7b2e62.webp 400w" sizes="(max-width: 640px) 31vw, 12vw" alt="神之珠" width="200" height="300" loading="lazy" decoding="async" referrerpolicy="no-referrer">
+          <span class="card__badge">更新至08集</span>
+        </div>
+        <h3 class="card__title"><a href="/watch/b7IXmZqGVzN">神之珠</a></h3>
+        <p class="card__meta">安普賢,李星民,尹筠相,金秀賢,河允慶</p>
+      </article>
+      <article class="card card--c7">
+        <div class="card__thumb">
+          <img src="https://imgs.1777cdn.com/upload/vod/20261225-1/2be04c464fc67a271fd9bcd3d9d02e04.jpg" srcset="/pic/140/imgs/20261225-1/2be04c464fc67a271fd9bcd3d9d02e04.webp 140w, /pic/240/imgs/20261225-1/2be04c464fc67a271fd9bcd3d9d02e04.webp 240w, /pic/400/imgs/20261225-1/2be04c464fc67a271fd9bcd3d9d02e04.webp 400w" sizes="(max-width: 640px) 31vw, 12vw" alt="重返你的球場" width="200" height="300" loading="lazy" decoding="async" referrerpolicy="no-referrer">
+          <span class="card__badge">更新至02</span>
+        </div>
+        <h3 class="card__title"><a href="/watch/IOlFrRWWlEb">重返你的球場</a></h3>
+        <p class="card__meta">韓孝周,孔明,盛駿,金新綠,千周安,鄭敏兒,李正民,朱鍾赫,趙漢哲,權勝宇</p>
+      </article>
+      <article class="card card--c7">
+        <div class="card__thumb">
+          <img src="https://imgs.1777cdn.com/upload/vod/20261225-1/79c8acf580bfcbca5c6d0c836ea4158f.webp" srcset="/pic/140/imgs/20261225-1/79c8acf580bfcbca5c6d0c836ea4158f.webp 140w, /pic/240/imgs/20261225-1/79c8acf580bfcbca5c6d0c836ea4158f.webp 240w, /pic/400/imgs/20261225-1/79c8acf580bfcbca5c6d0c836ea4158f.webp 400w" sizes="(max-width: 640px) 31vw, 12vw" alt="明日樂園" width="200" height="300" loading="lazy" decoding="async" referrerpolicy="no-referrer">
+          <span class="card__badge">更新至08集</span>
+        </div>
+        <h3 class="card__title"><a href="/watch/eoH3ooHoQYb">明日樂園</a></h3>
+        <p class="card__meta">鍾楚曦,尹昉,敖子逸,張雅欽,黃曉明,鄭雲龍,王丹妮,饒嘉迪,王潤澤,葉瀏</p>
+      </article>
+      <article class="card card--c1">
+        <div class="card__thumb">
+          <img src="https://imgs.1777cdn.com/upload/vod/20261211-1/89252e96e0028c43490f5668cc753200.webp" srcset="/pic/140/imgs/20261211-1/89252e96e0028c43490f5668cc753200.webp 140w, /pic/240/imgs/20261211-1/89252e96e0028c43490f5668cc753200.webp 240w, /pic/400/imgs/20261211-1/89252e96e0028c43490f5668cc753200.webp 400w" sizes="(max-width: 640px) 31vw, 12vw" alt="火場追兇" width="200" height="300" loading="lazy" decoding="async" referrerpolicy="no-referrer">
+          <span class="card__badge">更新第20集</span>
+        </div>
+        <h3 class="card__title"><a href="/watch/V9PQKNrR4O1">火場追兇</a></h3>
+        <p class="card__meta">許凱,劉奕鐵,王子璇,王奕婷,杜淳,丁海峰</p>
+      </article>
+      <article class="card card--c2">
+        <div class="card__thumb">
+          <img src="https://imgs.1777cdn.com/upload/vod/20261129-1/b7590630fa3ee7166af8bd1104d5783c.jpg" srcset="/pic/140/imgs/20261129-1/b7590630fa3ee7166af8bd1104d5783c.webp 140w, /pic/240/imgs/20261129-1/b7590630fa3ee7166af8bd1104d5783c.webp 240w, /pic/400/imgs/20261129-1/b7590630fa3ee7166af8bd1104d5783c.webp 400w" sizes="(max-width: 640px) 31vw, 12vw" alt="古樂風華錄" width="200" height="300" loading="lazy" decoding="async" referrerpolicy="no-referrer">
+          <span class="card__badge">40集全</span>
+        </div>
+        <h3 class="card__title"><a href="/watch/PZqQy89LBD1">古樂風華錄</a></h3>
+        <p class="card__meta">李一桐,陳鑫海,郭俊辰,何洛洛,肖燕,古子成,饒嘉迪,陳芷琰,楊仕澤,李耕耘</p>
+      </article>
+    </div>
+  </section>
+  <section class="section auth-only">
+    <div class="section__head">
+      <h2 class="section__title">熱門電影</h2>
+      <a class="section__more" href="/type/1.html">更多 ›</a>
+    </div>
+    <div class="grid">
+      <article class="card card--c1">
+        <div class="card__thumb">
+          <img src="https://imgs.1777cdn.com/upload/vod/20261226-1/2adcefd1ac666e8162c5ff5d7cd22df6.webp" srcset="/pic/140/imgs/20261226-1/2adcefd1ac666e8162c5ff5d7cd22df6.webp 140w, /pic/240/imgs/20261226-1/2adcefd1ac666e8162c5ff5d7cd22df6.webp 240w, /pic/400/imgs/20261226-1/2adcefd1ac666e8162c5ff5d7cd22df6.webp 400w" sizes="(max-width: 640px) 31vw, 12vw" alt="勇敢者遊戲3：失控世界" width="200" height="300" loading="lazy" decoding="async" referrerpolicy="no-referrer">
+          <span class="card__badge">更新TC</span>
+        </div>
+        <h3 class="card__title"><a href="/watch/xXrHv4BYIln">勇敢者遊戲3：失控世界 野蠻遊戲：虛實世界</a></h3>
+        <p class="card__meta">道恩·強森,傑克·布萊克,凱倫·吉蘭,凱文·哈特,丹尼·狄維託,奧卡菲娜,瑞斯·達比,伯恩·戈曼,拉蒙尼·莫里斯,畢比·諾維爾什</p>
+      </article>
+      <article class="card card--c5">
+        <div class="card__thumb">
+          <img src="https://imgs.1777cdn.com/upload/vod/20261216-1/f5841ef4f4f113168e0ac104234e5c7e.webp" srcset="/pic/140/imgs/20261216-1/f5841ef4f4f113168e0ac104234e5c7e.webp 140w, /pic/240/imgs/20261216-1/f5841ef4f4f113168e0ac104234e5c7e.webp 240w, /pic/400/imgs/20261216-1/f5841ef4f4f113168e0ac104234e5c7e.webp 400w" sizes="(max-width: 640px) 31vw, 12vw" alt="復仇者聯盟5" width="200" height="300" loading="lazy" decoding="async" referrerpolicy="no-referrer">
+          <span class="card__badge">更新TC</span>
+        </div>
+        <h3 class="card__title"><a href="/watch/sFrs9fqpotZ">復仇者聯盟5 復仇者聯盟：末日崛起</a></h3>
+        <p class="card__meta">小勞勃·道尼,克里斯·伊凡,克里斯·漢斯沃,佩德羅·帕斯卡,保羅·路德,安東尼·麥基,弗洛倫絲·皮尤,凡妮莎·寇比,伊恩·麥克連,派崔克·史都華</p>
+      </article>
+      <article class="card card--c2">
+        <div class="card__thumb">
+          <img src="https://imgs.1777cdn.com/upload/vod/20261225-1/d7512a37af2ead1b38ae36c1907a3fff.webp" srcset="/pic/140/imgs/20261225-1/d7512a37af2ead1b38ae36c1907a3fff.webp 140w, /pic/240/imgs/20261225-1/d7512a37af2ead1b38ae36c1907a3fff.webp 240w, /pic/400/imgs/20261225-1/d7512a37af2ead1b38ae36c1907a3fff.webp 400w" sizes="(max-width: 640px) 31vw, 12vw" alt="暗殺者們" width="200" height="300" loading="lazy" decoding="async" referrerpolicy="no-referrer">
+          <span class="card__badge">HD中字</span>
+        </div>
+        <h3 class="card__title"><a href="/watch/yFicvfIE2K0">暗殺者們</a></h3>
+        <p class="card__meta">柳海真,朴正民,朴海日,吳政世,裴晟祐,鄭雨盛,朴智煥,崔惟理,朴成焄,金大明</p>
+      </article>
+      <article class="card card--c7">
+        <div class="card__thumb">
+          <img src="https://imgs.1777cdn.com/upload/vod/20261225-1/e22ad54987a0b11d973420f491b20e2c.gif" srcset="/pic/140/imgs/20261225-1/e22ad54987a0b11d973420f491b20e2c.webp 140w, /pic/240/imgs/20261225-1/e22ad54987a0b11d973420f491b20e2c.webp 240w, /pic/400/imgs/20261225-1/e22ad54987a0b11d973420f491b20e2c.webp 400w" sizes="(max-width: 640px) 31vw, 12vw" alt="跨界任務2" width="200" height="300" loading="lazy" decoding="async" referrerpolicy="no-referrer">
+          <span class="card__badge">更新HD</span>
+        </div>
+        <h3 class="card__title"><a href="/watch/blMDZ9U1ryO">跨界任務2 Cross：跨界任務 2</a></h3>
+        <p class="card__meta">黃政民,廉晶雅,鄭滿植,尹敬浩,林成宰</p>
+      </article>
+      <article class="card card--c1">
+        <div class="card__thumb">
+          <img src="https://imgs.1777cdn.com/upload/vod/20261209-1/7b049547b51d676e267bb5c0ac6567ae.webp" srcset="/pic/140/imgs/20261209-1/7b049547b51d676e267bb5c0ac6567ae.webp 140w, /pic/240/imgs/20261209-1/7b049547b51d676e267bb5c0ac6567ae.webp 240w, /pic/400/imgs/20261209-1/7b049547b51d676e267bb5c0ac6567ae.webp 400w" sizes="(max-width: 640px) 31vw, 12vw" alt="鬼影戰士" width="200" height="300" loading="lazy" decoding="async" referrerpolicy="no-referrer">
+          <span class="card__badge">HD中字</span>
+        </div>
+        <h3 class="card__title"><a href="/watch/DRWBV0PWw37">鬼影戰士</a></h3>
+        <p class="card__meta">吉姆·卡維澤,葛瑞特·迪拉杭特,希亞·溫漢,奧莉薇·瑟爾比,阿列克謝·曼韋洛夫,博·納普,泰蒂亞娜·達爾,瑞奇·韋特,卡洛斯·戈麥斯,史蒂芬·柯瑞</p>
+      </article>
+      <article class="card card--c6">
+        <div class="card__thumb">
+          <img src="https://imgs.1777cdn.com/upload/vod/20261225-1/4659820760e3993f240104418b42861a.gif" srcset="/pic/140/imgs/20261225-1/4659820760e3993f240104418b42861a.webp 140w, /pic/240/imgs/20261225-1/4659820760e3993f240104418b42861a.webp 240w, /pic/400/imgs/20261225-1/4659820760e3993f240104418b42861a.webp 400w" sizes="(max-width: 640px) 31vw, 12vw" alt="無名火之歃血同盟粵語" width="200" height="300" loading="lazy" decoding="async" referrerpolicy="no-referrer">
+          <span class="card__badge">更新HD</span>
+        </div>
+        <h3 class="card__title"><a href="/watch/NrHU5o12Is2">無名火之歃血同盟粵語</a></h3>
+        <p class="card__meta">安志傑,伍允龍,陳虎,陳靜,洪天照</p>
+      </article>
+      <article class="card card--c4">
+        <div class="card__thumb">
+          <img src="https://imgs.1777cdn.com/upload/vod/20261225-1/25e456ba0bcef5a4000bb5642d027873.webp" srcset="/pic/140/imgs/20261225-1/25e456ba0bcef5a4000bb5642d027873.webp 140w, /pic/240/imgs/20261225-1/25e456ba0bcef5a4000bb5642d027873.webp 240w, /pic/400/imgs/20261225-1/25e456ba0bcef5a4000bb5642d027873.webp 400w" sizes="(max-width: 640px) 31vw, 12vw" alt="蜘蛛人：嶄新之日加長版中英字幕" width="200" height="300" loading="lazy" decoding="async" referrerpolicy="no-referrer">
+          <span class="card__badge">更新HD</span>
+        </div>
+        <h3 class="card__title"><a href="/watch/oGVmNIVfhYg">蜘蛛人：嶄新之日加長版中英字幕 蜘蛛人：重生日</a></h3>
+        <p class="card__meta">湯姆·霍蘭德 , 贊達亞 , 薩迪·辛克 , 雅各布·貝塔隆 , 馬克·盧法洛 , 喬·博恩瑟 , 弗洛倫絲·皮尤 , 莉莎·科倫-扎亞斯 , 特拉梅爾·提爾曼 , 瑪麗莎·託梅</p>
+      </article>
+      <article class="card card--c6">
+        <div class="card__thumb">
+          <img src="https://imgs.1777cdn.com/upload/vod/20261217-1/575da07baac2db969b75a6f2335c2538.webp" srcset="/pic/140/imgs/20261217-1/575da07baac2db969b75a6f2335c2538.webp 140w, /pic/240/imgs/20261217-1/575da07baac2db969b75a6f2335c2538.webp 240w, /pic/400/imgs/20261217-1/575da07baac2db969b75a6f2335c2538.webp 400w" sizes="(max-width: 640px) 31vw, 12vw" alt="沙丘3" width="200" height="300" loading="lazy" decoding="async" referrerpolicy="no-referrer">
+          <span class="card__badge">TC中字</span>
+        </div>
+        <h3 class="card__title"><a href="/watch/Tk1TSQ67tIc">沙丘3 沙丘：第三部</a></h3>
+        <p class="card__meta">提摩西·夏勒梅,贊達亞,傑森·莫瑪,哈維爾·巴登,蕾貝卡·佛格森,弗洛倫絲·皮尤,羅伯·派汀森,安雅·泰勒-喬伊,伊薩赫·德·班克爾,喬什·布洛林</p>
+      </article>
+      <article class="card card--c2">
+        <div class="card__thumb">
+          <img src="https://imgs.1777cdn.com/upload/vod/20261217-1/24a7baea430fa7c17052523db4bcdd49.webp" srcset="/pic/140/imgs/20261217-1/24a7baea430fa7c17052523db4bcdd49.webp 140w, /pic/240/imgs/20261217-1/24a7baea430fa7c17052523db4bcdd49.webp 240w, /pic/400/imgs/20261217-1/24a7baea430fa7c17052523db4bcdd49.webp 400w" sizes="(max-width: 640px) 31vw, 12vw" alt="功夫2026" width="200" height="300" loading="lazy" decoding="async" referrerpolicy="no-referrer">
+          <span class="card__badge">更新HD</span>
+        </div>
+        <h3 class="card__title"><a href="/watch/vyTrydU2gJu">功夫2026</a></h3>
+        <p class="card__meta">戴立忍,柯震東,朱軒洋,王淨,劉冠廷,曾莞婷,高英軒,黃迪揚,嚴藝文,黃瀞怡</p>
+      </article>
+      <article class="card card--c4">
+        <div class="card__thumb">
+          <img src="https://imgs.1777cdn.com/upload/vod/20261226-1/ae51e4ffdd48205c99a14cbde0bfe6bb.webp" srcset="/pic/140/imgs/20261226-1/ae51e4ffdd48205c99a14cbde0bfe6bb.webp 140w, /pic/240/imgs/20261226-1/ae51e4ffdd48205c99a14cbde0bfe6bb.webp 240w, /pic/400/imgs/20261226-1/ae51e4ffdd48205c99a14cbde0bfe6bb.webp 400w" sizes="(max-width: 640px) 31vw, 12vw" alt="戰火重圍" width="200" height="300" loading="lazy" decoding="async" referrerpolicy="no-referrer">
+          <span class="card__badge">HD中字</span>
+        </div>
+        <h3 class="card__title"><a href="/watch/otkGD8JsRyv">戰火重圍</a></h3>
+        <p class="card__meta">盧克·戈達德,Dan Anderson,Richard Cooper,Adam Cooper,Thomas Crilly,Zoe Foulks,James Gage,Martin Gebel,Sherman Koltz,Jake McDermott</p>
+      </article>
+      <article class="card card--c0">
+        <div class="card__thumb">
+          <img src="https://imgs.1777cdn.com/upload/vod/20261225-1/4ac6de4e83d8518c89e8c9f92baec443.webp" srcset="/pic/140/imgs/20261225-1/4ac6de4e83d8518c89e8c9f92baec443.webp 140w, /pic/240/imgs/20261225-1/4ac6de4e83d8518c89e8c9f92baec443.webp 240w, /pic/400/imgs/20261225-1/4ac6de4e83d8518c89e8c9f92baec443.webp 400w" sizes="(max-width: 640px) 31vw, 12vw" alt="育種師" width="200" height="300" loading="lazy" decoding="async" referrerpolicy="no-referrer">
+          <span class="card__badge">HD中字</span>
+        </div>
+        <h3 class="card__title"><a href="/watch/RWmLYVuMZPO">育種師 繁殖者</a></h3>
+        <p class="card__meta">丹尼爾·多尼,多特-瑪麗·瓊斯,麥迪·菲利普斯,塔娜亞·比蒂,莉蓮·道塞特-羅奇,伊斯拉·斯賓塞,佩吉·麥加文,約翰·墨菲,羅謝爾·格林伍德,卡門·摩爾</p>
+      </article>
+      <article class="card card--c3">
+        <div class="card__thumb">
+          <img src="https://img.1777cdn.com/upload/vod/20240227-1/fdb2da250c2bf85f05e3caa098d1aa53.jpg" srcset="/pic/140/img/20240227-1/fdb2da250c2bf85f05e3caa098d1aa53.webp 140w, /pic/240/img/20240227-1/fdb2da250c2bf85f05e3caa098d1aa53.webp 240w, /pic/400/img/20240227-1/fdb2da250c2bf85f05e3caa098d1aa53.webp 400w" sizes="(max-width: 640px) 31vw, 12vw" alt="沙丘2" width="200" height="300" loading="lazy" decoding="async" referrerpolicy="no-referrer">
+          <span class="card__badge">1集</span>
+        </div>
+        <h3 class="card__title"><a href="/watch/2ingcrqJe57">沙丘2</a></h3>
+        <p class="card__meta">提摩西·夏勒梅,贊達亞,蕾貝卡·佛格森,弗洛倫絲·皮尤,奧斯汀·巴特勒,蕾雅·瑟杜,哈維爾·巴登,史戴倫·史柯斯嘉,喬什·布洛林,戴夫·巴帝斯塔</p>
+      </article>
+      <article class="card card--c7">
+        <div class="card__thumb">
+          <img src="https://imgs.1777cdn.com/upload/vod/20261113-1/76c6a06bf86175cadfc63cd014f6c407.webp" srcset="/pic/140/imgs/20261113-1/76c6a06bf86175cadfc63cd014f6c407.webp 140w, /pic/240/imgs/20261113-1/76c6a06bf86175cadfc63cd014f6c407.webp 240w, /pic/400/imgs/20261113-1/76c6a06bf86175cadfc63cd014f6c407.webp 400w" sizes="(max-width: 640px) 31vw, 12vw" alt="寒夜怪談" width="200" height="300" loading="lazy" decoding="async" referrerpolicy="no-referrer">
+          <span class="card__badge">更新HD</span>
+        </div>
+        <h3 class="card__title"><a href="/watch/Hl9cvJI4uss">寒夜怪談</a></h3>
+        <p class="card__meta">強尼·戴普,魯伯特·格林特,安德莉亞·瑞絲柏,山姆·克拉弗林,黛西·雷德利,亞瑟·康提,艾麗·巴姆博,亨利·勞埃德-休斯,夏莉·墨菲,特拉梅爾·提爾曼</p>
+      </article>
+      <article class="card card--c7">
+        <div class="card__thumb">
+          <img src="https://imgs.1777cdn.com/upload/vod/20261118-1/dc3a78f9f7cd845c5db76c8d63ff111e.webp" srcset="/pic/140/imgs/20261118-1/dc3a78f9f7cd845c5db76c8d63ff111e.webp 140w, /pic/240/imgs/20261118-1/dc3a78f9f7cd845c5db76c8d63ff111e.webp 240w, /pic/400/imgs/20261118-1/dc3a78f9f7cd845c5db76c8d63ff111e.webp 400w" sizes="(max-width: 640px) 31vw, 12vw" alt="哈利波特1魔法石" width="200" height="300" loading="lazy" decoding="async" referrerpolicy="no-referrer">
+        </div>
+        <h3 class="card__title"><a href="/watch/6i0iyrmZX9t">哈利波特1魔法石</a></h3>
+        <p class="card__meta">丹尼爾·雷德克里夫,魯伯特·格林特,艾瑪·華森</p>
+      </article>
+      <article class="card card--c3">
+        <div class="card__thumb">
+          <img src="https://imgs.1777cdn.com/upload/vod/20261227-1/aff914515ab57fccb1046697f156dd64.webp" srcset="/pic/140/imgs/20261227-1/aff914515ab57fccb1046697f156dd64.webp 140w, /pic/240/imgs/20261227-1/aff914515ab57fccb1046697f156dd64.webp 240w, /pic/400/imgs/20261227-1/aff914515ab57fccb1046697f156dd64.webp 400w" sizes="(max-width: 640px) 31vw, 12vw" alt="和誰一起玩？" width="200" height="300" loading="lazy" decoding="async" referrerpolicy="no-referrer">
+          <span class="card__badge">HD中字</span>
+        </div>
+        <h3 class="card__title"><a href="/watch/FBYJB9sS9W0">和誰一起玩？</a></h3>
+        <p class="card__meta">鎮西壽壽歌,星乃安娜,大西利空,向井憐衣,小國舞羽,染谷將太,室はんな</p>
+      </article>
+      <article class="card card--c1">
+        <div class="card__thumb">
+          <img src="https://img.1777cdn.com/upload/vod/20250923-1/b6bc60844d122a27e2eafd1f432335f7.jpg" srcset="/pic/140/img/20250923-1/b6bc60844d122a27e2eafd1f432335f7.webp 140w, /pic/240/img/20250923-1/b6bc60844d122a27e2eafd1f432335f7.webp 240w, /pic/400/img/20250923-1/b6bc60844d122a27e2eafd1f432335f7.webp 400w" sizes="(max-width: 640px) 31vw, 12vw" alt="哈利波特1" width="200" height="300" loading="lazy" decoding="async" referrerpolicy="no-referrer">
+          <span class="card__badge">HD中字版</span>
+        </div>
+        <h3 class="card__title"><a href="/watch/UlfPjjuCs6t">哈利波特1 哈利·波特與魔法石：神祕的魔法石(港/台)/哈1/Harry Potter and the Philosopher's Stone</a></h3>
+        <p class="card__meta">丹尼爾·雷德克里夫,艾瑪·華森,魯伯特·格林特,艾倫·瑞克曼,瑪姬·史密斯,湯姆·費頓,伊恩·哈特,李察·哈里斯,約翰·赫特,羅比·寇特蘭</p>
+      </article>
+      <article class="card card--c1">
+        <div class="card__thumb">
+          <img src="https://imgs.1777cdn.com/upload/vod/20261218-1/98091001bd397d502474402a8b845d90.webp" srcset="/pic/140/imgs/20261218-1/98091001bd397d502474402a8b845d90.webp 140w, /pic/240/imgs/20261218-1/98091001bd397d502474402a8b845d90.webp 240w, /pic/400/imgs/20261218-1/98091001bd397d502474402a8b845d90.webp 400w" sizes="(max-width: 640px) 31vw, 12vw" alt="蠟筆小新：離奇古怪！我的妖怪假期" width="200" height="300" loading="lazy" decoding="async" referrerpolicy="no-referrer">
+          <span class="card__badge">HD中字</span>
+        </div>
+        <h3 class="card__title"><a href="/watch/TKIcXn8oKzW">蠟筆小新：離奇古怪！我的妖怪假期 電影蠟筆小新：奇奇怪怪！我的妖怪假期</a></h3>
+        <p class="card__meta">小林由美子,楢橋美紀,森川智之,興梠里美</p>
+      </article>
+      <article class="card card--c2">
+        <div class="card__thumb">
+          <img src="https://imgs.1777cdn.com/upload/vod/20261202-1/941bf2b4f4acbc3839ac63bbeaecde2c.webp" srcset="/pic/140/imgs/20261202-1/941bf2b4f4acbc3839ac63bbeaecde2c.webp 140w, /pic/240/imgs/20261202-1/941bf2b4f4acbc3839ac63bbeaecde2c.webp 240w, /pic/400/imgs/20261202-1/941bf2b4f4acbc3839ac63bbeaecde2c.webp 400w" sizes="(max-width: 640px) 31vw, 12vw" alt="拜見岳父大人4" width="200" height="300" loading="lazy" decoding="async" referrerpolicy="no-referrer">
+          <span class="card__badge">正片</span>
+        </div>
+        <h3 class="card__title"><a href="/watch/QQN5LWvSEYc">拜見岳父大人4</a></h3>
+        <p class="card__meta">勞勃狄尼洛,班·史提勒,亞莉安娜·格蘭德,歐文·威爾森,布萊絲·丹娜,特麗·波洛,斯凱勒·吉桑多,比妮·費爾德斯坦,愛德華多·弗蘭科,本·劉易斯·多爾蒂</p>
+      </article>
+    </div>
+  </section>
+  <section class="section">
+    <div class="section__head">
+      <h2 class="section__title">熱門動漫</h2>
+      <a class="section__more" href="/type/4.html">更多 ›</a>
+    </div>
+    <div class="grid">
+      <article class="card card--c4">
+        <div class="card__thumb">
+          <img src="https://img.1777cdn.com/upload/vod/20231107-1/7c270c32a4b91a8db9a28ba9987e56d1.jpg" srcset="/pic/140/img/20231107-1/7c270c32a4b91a8db9a28ba9987e56d1.webp 140w, /pic/240/img/20231107-1/7c270c32a4b91a8db9a28ba9987e56d1.webp 240w, /pic/400/img/20231107-1/7c270c32a4b91a8db9a28ba9987e56d1.webp 400w" sizes="(max-width: 640px) 31vw, 12vw" alt="仙逆" width="200" height="300" loading="lazy" decoding="async" referrerpolicy="no-referrer">
+          <span class="card__badge">更新至173集</span>
+        </div>
+        <h3 class="card__title"><a href="/watch/20Uhd2050j6">仙逆</a></h3>
+        <p class="card__meta">史澤鯤,常文濤,林強,周湘寧</p>
+      </article>
+      <article class="card card--c1">
+        <div class="card__thumb">
+          <img src="https://imgs.1777cdn.com/upload/vod/20260615-1/f3528cbcb4700de9dd65f426b43ec355.jpg" srcset="/pic/140/imgs/20260615-1/f3528cbcb4700de9dd65f426b43ec355.webp 140w, /pic/240/imgs/20260615-1/f3528cbcb4700de9dd65f426b43ec355.webp 240w, /pic/400/imgs/20260615-1/f3528cbcb4700de9dd65f426b43ec355.webp 400w" sizes="(max-width: 640px) 31vw, 12vw" alt="凡人修仙傳" width="200" height="300" loading="lazy" decoding="async" referrerpolicy="no-referrer">
+          <span class="card__badge">更新第206集</span>
+        </div>
+        <h3 class="card__title"><a href="/watch/6WwhY16iIFU">凡人修仙傳 動漫版</a></h3>
+        <p class="card__meta">錢文青,楊天翔,楊默,歪歪,谷江山,喬詩語</p>
+      </article>
+      <article class="card card--c5">
+        <div class="card__thumb">
+          <img src="https://img.1777cdn.com/upload/vod/20241027-1/480211ecc8be65bb630815094bc68d16.jpg" srcset="/pic/140/img/20241027-1/480211ecc8be65bb630815094bc68d16.webp 140w, /pic/240/img/20241027-1/480211ecc8be65bb630815094bc68d16.webp 240w, /pic/400/img/20241027-1/480211ecc8be65bb630815094bc68d16.webp 400w" sizes="(max-width: 640px) 31vw, 12vw" alt="牧神記" width="200" height="300" loading="lazy" decoding="async" referrerpolicy="no-referrer">
+          <span class="card__badge">更新至115集</span>
+        </div>
+        <h3 class="card__title"><a href="/watch/aNlyNUJfgBg">牧神記</a></h3>
+        <p class="card__meta">張若瑜,李欣,程玉珠,杜晴晴,虞曉旭,於凱隆,高嗣航,張恆,王宇航,劉宇軒</p>
+      </article>
+      <article class="card card--c7">
+        <div class="card__thumb">
+          <img src="https://img.1777cdn.com/upload/vod/20251228-1/88712bbb5dfac644e2b9319e1415c0af.jpg" srcset="/pic/140/img/20251228-1/88712bbb5dfac644e2b9319e1415c0af.webp 140w, /pic/240/img/20251228-1/88712bbb5dfac644e2b9319e1415c0af.webp 240w, /pic/400/img/20251228-1/88712bbb5dfac644e2b9319e1415c0af.webp 400w" sizes="(max-width: 640px) 31vw, 12vw" alt="光陰之外" width="200" height="300" loading="lazy" decoding="async" referrerpolicy="no-referrer">
+          <span class="card__badge">更新第54集</span>
+        </div>
+        <h3 class="card__title"><a href="/watch/OtGVn1Lmfol">光陰之外</a></h3>
+        <p class="card__meta">動漫 · 2025</p>
+      </article>
+      <article class="card card--c1">
+        <div class="card__thumb">
+          <img src="https://imgs.1777cdn.com/upload/vod/20261129-1/de297ae918a97f47fdc6711f2b4cf5fa.webp" srcset="/pic/140/imgs/20261129-1/de297ae918a97f47fdc6711f2b4cf5fa.webp 140w, /pic/240/imgs/20261129-1/de297ae918a97f47fdc6711f2b4cf5fa.webp 240w, /pic/400/imgs/20261129-1/de297ae918a97f47fdc6711f2b4cf5fa.webp 400w" sizes="(max-width: 640px) 31vw, 12vw" alt="武動乾坤第七季" width="200" height="300" loading="lazy" decoding="async" referrerpolicy="no-referrer">
+          <span class="card__badge">更新第07集</span>
+        </div>
+        <h3 class="card__title"><a href="/watch/F8VcB2FtjIv">武動乾坤第七季</a></h3>
+        <p class="card__meta">動漫 · 2026</p>
+      </article>
+      <article class="card card--c0">
+        <div class="card__thumb">
+          <img src="https://img.1777cdn.com/upload/vod/20231118-1/5f2b4d5c31e63bf637e0b4b28a9d8311.jpg" srcset="/pic/140/img/20231118-1/5f2b4d5c31e63bf637e0b4b28a9d8311.webp 140w, /pic/240/img/20231118-1/5f2b4d5c31e63bf637e0b4b28a9d8311.webp 240w, /pic/400/img/20231118-1/5f2b4d5c31e63bf637e0b4b28a9d8311.webp 400w" sizes="(max-width: 640px) 31vw, 12vw" alt="航海王" width="200" height="300" loading="lazy" decoding="async" referrerpolicy="no-referrer">
+          <span class="card__badge">更新至1180</span>
+        </div>
+        <h3 class="card__title"><a href="/watch/OIUnM5JZTDk">航海王 ONE PIECE 海賊王</a></h3>
+        <p class="card__meta">田中真弓,岡村明美,中井和哉,山口勝平,平田廣明,大谷育江,山口由里子,矢尾一樹,長島雄一,池田秀一</p>
+      </article>
+      <article class="card card--c2">
+        <div class="card__thumb">
+          <img src="https://imgs.1777cdn.com/upload/vod/20260718-1/1f6a2386bf51edb6c5efe018bd6538f0.jpg" srcset="/pic/140/imgs/20260718-1/1f6a2386bf51edb6c5efe018bd6538f0.webp 140w, /pic/240/imgs/20260718-1/1f6a2386bf51edb6c5efe018bd6538f0.webp 240w, /pic/400/imgs/20260718-1/1f6a2386bf51edb6c5efe018bd6538f0.webp 400w" sizes="(max-width: 640px) 31vw, 12vw" alt="擇日飛昇" width="200" height="300" loading="lazy" decoding="async" referrerpolicy="no-referrer">
+          <span class="card__badge">更新第26集</span>
+        </div>
+        <h3 class="card__title"><a href="/watch/T5tap0KLy97">擇日飛昇</a></h3>
+        <p class="card__meta">動漫 · 2026</p>
+      </article>
+      <article class="card card--c0">
+        <div class="card__thumb">
+          <img src="https://img.1777cdn.com/upload/vod/20230624-1/1d840d934c43570d642bbbd58355b48b.jpg" srcset="/pic/140/img/20230624-1/1d840d934c43570d642bbbd58355b48b.webp 140w, /pic/240/img/20230624-1/1d840d934c43570d642bbbd58355b48b.webp 240w, /pic/400/img/20230624-1/1d840d934c43570d642bbbd58355b48b.webp 400w" sizes="(max-width: 640px) 31vw, 12vw" alt="斗羅大陸2：絕世唐門" width="200" height="300" loading="lazy" decoding="async" referrerpolicy="no-referrer">
+          <span class="card__badge">更新第185集</span>
+        </div>
+        <h3 class="card__title"><a href="/watch/GRJfQPEpVT9">斗羅大陸2：絕世唐門</a></h3>
+        <p class="card__meta">動漫 · 2023</p>
+      </article>
+      <article class="card card--c1">
+        <div class="card__thumb">
+          <img src="https://img.1777cdn.com/upload/vod/20231109-1/43d1601346dec6a3b55fb9b4989fc669.jpg" srcset="/pic/140/img/20231109-1/43d1601346dec6a3b55fb9b4989fc669.webp 140w, /pic/240/img/20231109-1/43d1601346dec6a3b55fb9b4989fc669.webp 240w, /pic/400/img/20231109-1/43d1601346dec6a3b55fb9b4989fc669.webp 400w" sizes="(max-width: 640px) 31vw, 12vw" alt="滄元圖" width="200" height="300" loading="lazy" decoding="async" referrerpolicy="no-referrer">
+          <span class="card__badge">更新第109集</span>
+        </div>
+        <h3 class="card__title"><a href="/watch/pI9uBvRM7sA">滄元圖</a></h3>
+        <p class="card__meta">動漫 · 2023</p>
+      </article>
+      <article class="card card--c4">
+        <div class="card__thumb">
+          <img src="https://imgs.1777cdn.com/upload/vod/20261217-1/05bb83fc217339b487c28b57047d3203.webp" srcset="/pic/140/imgs/20261217-1/05bb83fc217339b487c28b57047d3203.webp 140w, /pic/240/imgs/20261217-1/05bb83fc217339b487c28b57047d3203.webp 240w, /pic/400/imgs/20261217-1/05bb83fc217339b487c28b57047d3203.webp 400w" sizes="(max-width: 640px) 31vw, 12vw" alt="雪中悍刀行動畫" width="200" height="300" loading="lazy" decoding="async" referrerpolicy="no-referrer">
+          <span class="card__badge">更新第05集</span>
+        </div>
+        <h3 class="card__title"><a href="/watch/imO6eySrVDC">雪中悍刀行動畫</a></h3>
+        <p class="card__meta">餘昌宇,賀文瀟,白雪岑,劉琮,韓祺,鄭煉,張惠霖,凌振赫,萬舒心,圖特哈蒙</p>
+      </article>
+      <article class="card card--c2">
+        <div class="card__thumb">
+          <img src="https://imgs.1777cdn.com/upload/vod/20261015-1/8b4304e38626b699e1bb09c916bb8f33.webp" srcset="/pic/140/imgs/20261015-1/8b4304e38626b699e1bb09c916bb8f33.webp 140w, /pic/240/imgs/20261015-1/8b4304e38626b699e1bb09c916bb8f33.webp 240w, /pic/400/imgs/20261015-1/8b4304e38626b699e1bb09c916bb8f33.webp 400w" sizes="(max-width: 640px) 31vw, 12vw" alt="因為鼠標光標似乎可以操控現實，所以我要瘋狂點擊女孩子" width="200" height="300" loading="lazy" decoding="async" referrerpolicy="no-referrer">
+          <span class="card__badge">已完結</span>
+        </div>
+        <h3 class="card__title"><a href="/watch/WecCpy4C8Ss">因為鼠標光標似乎可以操控現實，所以我要瘋狂點擊女孩子</a></h3>
+        <p class="card__meta">動漫 · 2026</p>
+      </article>
+      <article class="card card--c7">
+        <div class="card__thumb">
+          <img src="https://img.1777cdn.com/upload/vod/20230728-1/8bae4fa406938038ef612d0bf0fb1649.jpg" srcset="/pic/140/img/20230728-1/8bae4fa406938038ef612d0bf0fb1649.webp 140w, /pic/240/img/20230728-1/8bae4fa406938038ef612d0bf0fb1649.webp 240w, /pic/400/img/20230728-1/8bae4fa406938038ef612d0bf0fb1649.webp 400w" sizes="(max-width: 640px) 31vw, 12vw" alt="大主宰年番" width="200" height="300" loading="lazy" decoding="async" referrerpolicy="no-referrer">
+          <span class="card__badge">更新至第105集</span>
+        </div>
+        <h3 class="card__title"><a href="/watch/Ai3YiNzr0nf">大主宰年番</a></h3>
+        <p class="card__meta">動漫 · 2023</p>
+      </article>
+      <article class="card card--c1">
+        <div class="card__thumb">
+          <img src="https://imgs.1777cdn.com/upload/vod/20261003-1/9edfc1a32f24a010df0eace3137ae8a8.webp" srcset="/pic/140/imgs/20261003-1/9edfc1a32f24a010df0eace3137ae8a8.webp 140w, /pic/240/imgs/20261003-1/9edfc1a32f24a010df0eace3137ae8a8.webp 240w, /pic/400/imgs/20261003-1/9edfc1a32f24a010df0eace3137ae8a8.webp 400w" sizes="(max-width: 640px) 31vw, 12vw" alt="黑色五葉草第二季" width="200" height="300" loading="lazy" decoding="async" referrerpolicy="no-referrer">
+          <span class="card__badge">更新至13</span>
+        </div>
+        <h3 class="card__title"><a href="/watch/g44zh84lSJ7">黑色五葉草第二季</a></h3>
+        <p class="card__meta">島崎信長,鈴木達央,花江夏樹,小野大輔,皆川純子,小山力也,森川智之,福山潤,小林優,佐倉綾音</p>
+      </article>
+      <article class="card card--c7">
+        <div class="card__thumb">
+          <img src="https://img.1777cdn.com/upload/vod/20230803-1/bb6a64aad2c15d9439f844cc6341f24a.jpg" srcset="/pic/140/img/20230803-1/bb6a64aad2c15d9439f844cc6341f24a.webp 140w, /pic/240/img/20230803-1/bb6a64aad2c15d9439f844cc6341f24a.webp 240w, /pic/400/img/20230803-1/bb6a64aad2c15d9439f844cc6341f24a.webp 400w" sizes="(max-width: 640px) 31vw, 12vw" alt="遮天" width="200" height="300" loading="lazy" decoding="async" referrerpolicy="no-referrer">
+          <span class="card__badge">更新至195</span>
+        </div>
+        <h3 class="card__title"><a href="/watch/YMlvhBI0zYm">遮天</a></h3>
+        <p class="card__meta">暫無</p>
+      </article>
+      <article class="card card--c3">
+        <div class="card__thumb">
+          <img src="https://imgs.1777cdn.com/upload/vod/20260728-1/f6f53383213da2eba0b26523cf725bd4.jpg" srcset="/pic/140/imgs/20260728-1/f6f53383213da2eba0b26523cf725bd4.webp 140w, /pic/240/imgs/20260728-1/f6f53383213da2eba0b26523cf725bd4.webp 240w, /pic/400/imgs/20260728-1/f6f53383213da2eba0b26523cf725bd4.webp 400w" sizes="(max-width: 640px) 31vw, 12vw" alt="一斬蒼穹" width="200" height="300" loading="lazy" decoding="async" referrerpolicy="no-referrer">
+          <span class="card__badge">更新至24集</span>
+        </div>
+        <h3 class="card__title"><a href="/watch/nd2kGDHxMTC">一斬蒼穹</a></h3>
+        <p class="card__meta">動漫 · 2026</p>
+      </article>
+      <article class="card card--c1">
+        <div class="card__thumb">
+          <img src="https://imgs.1777cdn.com/upload/vod/20260723-1/d2c8dcc9c3788257ccda3b85754537e8.jpg" srcset="/pic/140/imgs/20260723-1/d2c8dcc9c3788257ccda3b85754537e8.webp 140w, /pic/240/imgs/20260723-1/d2c8dcc9c3788257ccda3b85754537e8.webp 240w, /pic/400/imgs/20260723-1/d2c8dcc9c3788257ccda3b85754537e8.webp 400w" sizes="(max-width: 640px) 31vw, 12vw" alt="太玄胎珠傳" width="200" height="300" loading="lazy" decoding="async" referrerpolicy="no-referrer">
+          <span class="card__badge">更新至1538集</span>
+        </div>
+        <h3 class="card__title"><a href="/watch/PMSGxRfFGCz">太玄胎珠傳</a></h3>
+        <p class="card__meta">動漫 · 2026</p>
+      </article>
+      <article class="card card--c0">
+        <div class="card__thumb">
+          <img src="https://imgs.1777cdn.com/upload/vod/20260821-1/a1e87ab889237ebca00fcd23c7e345ed.webp" srcset="/pic/140/imgs/20260821-1/a1e87ab889237ebca00fcd23c7e345ed.webp 140w, /pic/240/imgs/20260821-1/a1e87ab889237ebca00fcd23c7e345ed.webp 240w, /pic/400/imgs/20260821-1/a1e87ab889237ebca00fcd23c7e345ed.webp 400w" sizes="(max-width: 640px) 31vw, 12vw" alt="誅仙第四季" width="200" height="300" loading="lazy" decoding="async" referrerpolicy="no-referrer">
+          <span class="card__badge">已完結</span>
+        </div>
+        <h3 class="card__title"><a href="/watch/1hylXkTzTQF">誅仙第四季</a></h3>
+        <p class="card__meta">邊江,段藝璇</p>
+      </article>
+      <article class="card card--c5">
+        <div class="card__thumb">
+          <img src="https://imgs.1777cdn.com/upload/vod/20261005-1/7c5aa41e23a71c75d2931033d851c222.webp" srcset="/pic/140/imgs/20261005-1/7c5aa41e23a71c75d2931033d851c222.webp 140w, /pic/240/imgs/20261005-1/7c5aa41e23a71c75d2931033d851c222.webp 240w, /pic/400/imgs/20261005-1/7c5aa41e23a71c75d2931033d851c222.webp 400w" sizes="(max-width: 640px) 31vw, 12vw" alt="女友的朋友" width="200" height="300" loading="lazy" decoding="async" referrerpolicy="no-referrer">
+          <span class="card__badge">已完結</span>
+        </div>
+        <h3 class="card__title"><a href="/watch/EJdiJ9j4uJ1">女友的朋友</a></h3>
+        <p class="card__meta">永池瑠雅,羽紫彩花,長谷美希,杉山里穗,柚木涼香</p>
+      </article>
+    </div>
+  </section>
+  <section class="section">
+    <div class="section__head">
+      <h2 class="section__title">熱門綜藝</h2>
+      <a class="section__more" href="/type/29.html">更多 ›</a>
+    </div>
+    <div class="grid">
+      <article class="card card--c0">
+        <div class="card__thumb">
+          <img src="https://imgs.1777cdn.com/upload/vod/20261215-1/14b3d251934f12b38e63903e5710d6e4.webp" srcset="/pic/140/imgs/20261215-1/14b3d251934f12b38e63903e5710d6e4.webp 140w, /pic/240/imgs/20261215-1/14b3d251934f12b38e63903e5710d6e4.webp 240w, /pic/400/imgs/20261215-1/14b3d251934f12b38e63903e5710d6e4.webp 400w" sizes="(max-width: 640px) 31vw, 12vw" alt="現在就出發第四季" width="200" height="300" loading="lazy" decoding="async" referrerpolicy="no-referrer">
+          <span class="card__badge">更新至20261227期</span>
+        </div>
+        <h3 class="card__title"><a href="/watch/pIu7h05H7mz">現在就出發第四季</a></h3>
+        <p class="card__meta">沈騰,白敬亭,賈冰,胡先煦,范丞丞,黃景瑜,王楚然,王安宇</p>
+      </article>
+      <article class="card card--c0">
+        <div class="card__thumb">
+          <img src="https://img.1777cdn.com/upload/vod/20210615-1/5b007a4f6432bcd5e3ee07537cd553d6.jpg" srcset="/pic/140/img/20210615-1/5b007a4f6432bcd5e3ee07537cd553d6.webp 140w, /pic/240/img/20210615-1/5b007a4f6432bcd5e3ee07537cd553d6.webp 240w, /pic/400/img/20210615-1/5b007a4f6432bcd5e3ee07537cd553d6.webp 400w" sizes="(max-width: 640px) 31vw, 12vw" alt="Running Man" width="200" height="300" loading="lazy" decoding="async" referrerpolicy="no-referrer">
+          <span class="card__badge">更新至20261227期</span>
+        </div>
+        <h3 class="card__title"><a href="/watch/qNSCzoIl9ej">Running Man</a></h3>
+        <p class="card__meta">劉在石,池石鎮,金鐘國</p>
+      </article>
+      <article class="card card--c7">
+        <div class="card__thumb">
+          <img src="https://imgs.1777cdn.com/upload/vod/20260829-1/12bf616228833da69b32a61e9f47448e.jpg" srcset="/pic/140/imgs/20260829-1/12bf616228833da69b32a61e9f47448e.webp 140w, /pic/240/imgs/20260829-1/12bf616228833da69b32a61e9f47448e.webp 240w, /pic/400/imgs/20260829-1/12bf616228833da69b32a61e9f47448e.webp 400w" sizes="(max-width: 640px) 31vw, 12vw" alt="任何事都為你做 - 秘書鎮2" width="200" height="300" loading="lazy" decoding="async" referrerpolicy="no-referrer">
+          <span class="card__badge">全16集</span>
+        </div>
+        <h3 class="card__title"><a href="/watch/DQLg0xkVzEi">任何事都為你做 - 秘書鎮2</a></h3>
+        <p class="card__meta">李瑞鎮,金光奎</p>
+      </article>
+      <article class="card card--c3">
+        <div class="card__thumb">
+          <img src="https://imgs.1777cdn.com/upload/vod/20261129-1/d5e17ba017904beb01f057533344e47f.webp" srcset="/pic/140/imgs/20261129-1/d5e17ba017904beb01f057533344e47f.webp 140w, /pic/240/imgs/20261129-1/d5e17ba017904beb01f057533344e47f.webp 240w, /pic/400/imgs/20261129-1/d5e17ba017904beb01f057533344e47f.webp 400w" sizes="(max-width: 640px) 31vw, 12vw" alt="只是異性朋友" width="200" height="300" loading="lazy" decoding="async" referrerpolicy="no-referrer">
+          <span class="card__badge">更新至04集</span>
+        </div>
+        <h3 class="card__title"><a href="/watch/OqDWcMkcOGt">只是異性朋友</a></h3>
+        <p class="card__meta">Yong-gun Kim,朴正淑,李瑞鎮,俞定延,李周憲,韓志旼</p>
+      </article>
+      <article class="card card--c4">
+        <div class="card__thumb">
+          <img src="https://imgs.1777cdn.com/upload/vod/20261127-1/4ab2d02c88dc2538f741796f6d0e9e4c.webp" srcset="/pic/140/imgs/20261127-1/4ab2d02c88dc2538f741796f6d0e9e4c.webp 140w, /pic/240/imgs/20261127-1/4ab2d02c88dc2538f741796f6d0e9e4c.webp 240w, /pic/400/imgs/20261127-1/4ab2d02c88dc2538f741796f6d0e9e4c.webp 400w" sizes="(max-width: 640px) 31vw, 12vw" alt="戀愛兄妹2" width="200" height="300" loading="lazy" decoding="async" referrerpolicy="no-referrer">
+          <span class="card__badge">更新至第07集</span>
+        </div>
+        <h3 class="card__title"><a href="/watch/B8Cy8uZlpKc">戀愛兄妹2</a></h3>
+        <p class="card__meta">韓惠珍,Code Kunst,曹薇娟,祖拿芬·湯拿,帕特里夏·伊翁比</p>
+      </article>
+      <article class="card card--c6">
+        <div class="card__thumb">
+          <img src="https://imgs.1777cdn.com/upload/vod/20261203-1/218d632bdbcb9bd45a914bae9bb22c65.webp" srcset="/pic/140/imgs/20261203-1/218d632bdbcb9bd45a914bae9bb22c65.webp 140w, /pic/240/imgs/20261203-1/218d632bdbcb9bd45a914bae9bb22c65.webp 240w, /pic/400/imgs/20261203-1/218d632bdbcb9bd45a914bae9bb22c65.webp 400w" sizes="(max-width: 640px) 31vw, 12vw" alt="大逃脫：都市怪談" width="200" height="300" loading="lazy" decoding="async" referrerpolicy="no-referrer">
+          <span class="card__badge">更新至08</span>
+        </div>
+        <h3 class="card__title"><a href="/watch/eWlnR7EaeQn">大逃脫：都市怪談</a></h3>
+        <p class="card__meta">金鐘民,金東炫,申東熙,柳炳宰,유병재,高庚杓,夫勝寬</p>
+      </article>
+      <article class="card card--c7">
+        <div class="card__thumb">
+          <img src="https://img.1777cdn.com/upload/vod/20241215-1/59625be6d2a4ec62f99e88d01caa8c17.png" srcset="/pic/140/img/20241215-1/59625be6d2a4ec62f99e88d01caa8c17.webp 140w, /pic/240/img/20241215-1/59625be6d2a4ec62f99e88d01caa8c17.webp 240w, /pic/400/img/20241215-1/59625be6d2a4ec62f99e88d01caa8c17.webp 400w" sizes="(max-width: 640px) 31vw, 12vw" alt="拜託了冰箱2" width="200" height="300" loading="lazy" decoding="async" referrerpolicy="no-referrer">
+          <span class="card__badge">更新至103集</span>
+        </div>
+        <h3 class="card__title"><a href="/watch/jMoKrriL6LK">拜託了冰箱2</a></h3>
+        <p class="card__meta">金聖柱,安貞煥</p>
+      </article>
+      <article class="card card--c6">
+        <div class="card__thumb">
+          <img src="https://img.1777cdn.com/upload/vod/20220102-1/edf4123ffbbd5a38558ea3058bdf8c4a.jpg" srcset="/pic/140/img/20220102-1/edf4123ffbbd5a38558ea3058bdf8c4a.webp 140w, /pic/240/img/20220102-1/edf4123ffbbd5a38558ea3058bdf8c4a.webp 240w, /pic/400/img/20220102-1/edf4123ffbbd5a38558ea3058bdf8c4a.webp 400w" sizes="(max-width: 640px) 31vw, 12vw" alt="你好星期六" width="200" height="300" loading="lazy" decoding="async" referrerpolicy="no-referrer">
+          <span class="card__badge">更新至20261227期</span>
+        </div>
+        <h3 class="card__title"><a href="/watch/OGQ1MLD9Tcs">你好星期六</a></h3>
+        <p class="card__meta">綜藝 · 2022</p>
+      </article>
+      <article class="card card--c4">
+        <div class="card__thumb">
+          <img src="https://imgs.1777cdn.com/upload/vod/20261224-1/b864c44c2b8e4963b726cd7f3c51b4fb.jpg" srcset="/pic/140/imgs/20261224-1/b864c44c2b8e4963b726cd7f3c51b4fb.webp 140w, /pic/240/imgs/20261224-1/b864c44c2b8e4963b726cd7f3c51b4fb.webp 240w, /pic/400/imgs/20261224-1/b864c44c2b8e4963b726cd7f3c51b4fb.webp 400w" sizes="(max-width: 640px) 31vw, 12vw" alt="向野的我們" width="200" height="300" loading="lazy" decoding="async" referrerpolicy="no-referrer">
+          <span class="card__badge">更新至20261227期</span>
+        </div>
+        <h3 class="card__title"><a href="/watch/hjwCxYWIFH2">向野的我們</a></h3>
+        <p class="card__meta">李宇春,辛芷蕾,高葉,倪妮</p>
+      </article>
+      <article class="card card--c7">
+        <div class="card__thumb">
+          <img src="https://imgs.1777cdn.com/upload/vod/20261129-1/7fbe7d66e8195419fc02fd9398be5c9c.webp" srcset="/pic/140/imgs/20261129-1/7fbe7d66e8195419fc02fd9398be5c9c.webp 140w, /pic/240/imgs/20261129-1/7fbe7d66e8195419fc02fd9398be5c9c.webp 240w, /pic/400/imgs/20261129-1/7fbe7d66e8195419fc02fd9398be5c9c.webp 400w" sizes="(max-width: 640px) 31vw, 12vw" alt="鄉村魔髮師第二季" width="200" height="300" loading="lazy" decoding="async" referrerpolicy="no-referrer">
+          <span class="card__badge">更新至05集</span>
+        </div>
+        <h3 class="card__title"><a href="/watch/RYARMHEULJv">鄉村魔髮師第二季 小鎮魔髮師第二季</a></h3>
+        <p class="card__meta">朴寶劍,李相二,高庚杓,金智秀,嚴志媛,安恩真,許成泰</p>
+      </article>
+      <article class="card card--c7">
+        <div class="card__thumb">
+          <img src="https://img.1777cdn.com/upload/vod/20210501-1/e4ebb72853760e47888219529dd141d6.jpg" srcset="/pic/140/img/20210501-1/e4ebb72853760e47888219529dd141d6.webp 140w, /pic/240/img/20210501-1/e4ebb72853760e47888219529dd141d6.webp 240w, /pic/400/img/20210501-1/e4ebb72853760e47888219529dd141d6.webp 400w" sizes="(max-width: 640px) 31vw, 12vw" alt="我獨自生活" width="200" height="300" loading="lazy" decoding="async" referrerpolicy="no-referrer">
+          <span class="card__badge">更新至第20261225期</span>
+        </div>
+        <h3 class="card__title"><a href="/watch/84ogP66DWHz">我獨自生活</a></h3>
+        <p class="card__meta">盧洪哲,Defconn,金泰元,金光奎</p>
+      </article>
+      <article class="card card--c5">
+        <div class="card__thumb">
+          <img src="https://imgs.1777cdn.com/upload/vod/20261030-1/5a258b27a6c30a5cfad59fb87546ab33.webp" srcset="/pic/140/imgs/20261030-1/5a258b27a6c30a5cfad59fb87546ab33.webp 140w, /pic/240/imgs/20261030-1/5a258b27a6c30a5cfad59fb87546ab33.webp 240w, /pic/400/imgs/20261030-1/5a258b27a6c30a5cfad59fb87546ab33.webp 400w" sizes="(max-width: 640px) 31vw, 12vw" alt="音樂緣計劃第三季" width="200" height="300" loading="lazy" decoding="async" referrerpolicy="no-referrer">
+          <span class="card__badge">更新至20261226期第8期純享</span>
+        </div>
+        <h3 class="card__title"><a href="/watch/uxq3Jeuqr1j">音樂緣計劃第三季</a></h3>
+        <p class="card__meta">黃子弘凡,劉宇寧,薛之謙,張靚穎,周深</p>
+      </article>
+      <article class="card card--c0">
+        <div class="card__thumb">
+          <img src="https://imgs.1777cdn.com/upload/vod/20261205-1/51acf497aa7e2335af6d4aea783e1154.webp" srcset="/pic/140/imgs/20261205-1/51acf497aa7e2335af6d4aea783e1154.webp 140w, /pic/240/imgs/20261205-1/51acf497aa7e2335af6d4aea783e1154.webp 240w, /pic/400/imgs/20261205-1/51acf497aa7e2335af6d4aea783e1154.webp 400w" sizes="(max-width: 640px) 31vw, 12vw" alt="喜人奇妙夜3" width="200" height="300" loading="lazy" decoding="async" referrerpolicy="no-referrer">
+          <span class="card__badge">更新至20261227期</span>
+        </div>
+        <h3 class="card__title"><a href="/watch/oLR6QufocLU">喜人奇妙夜3</a></h3>
+        <p class="card__meta">馬東,李誕,宋佳,王安宇,胡先煦,呂嚴,土豆,張呈,雷淞然,王男</p>
+      </article>
+      <article class="card card--c7">
+        <div class="card__thumb">
+          <img src="https://imgs.1777cdn.com/upload/vod/20260812-1/b0f7796193b1ac34c120823439101ac2.webp" srcset="/pic/140/imgs/20260812-1/b0f7796193b1ac34c120823439101ac2.webp 140w, /pic/240/imgs/20260812-1/b0f7796193b1ac34c120823439101ac2.webp 240w, /pic/400/imgs/20260812-1/b0f7796193b1ac34c120823439101ac2.webp 400w" sizes="(max-width: 640px) 31vw, 12vw" alt="只要有空第五季" width="200" height="300" loading="lazy" decoding="async" referrerpolicy="no-referrer">
+          <span class="card__badge">更新至第19集</span>
+        </div>
+        <h3 class="card__title"><a href="/watch/W57erNl92LP">只要有空第五季</a></h3>
+        <p class="card__meta">劉在錫,柳演錫,黃政民,鄭好娟</p>
+      </article>
+      <article class="card card--c7">
+        <div class="card__thumb">
+          <img src="https://imgs.1777cdn.com/upload/vod/20261022-1/edeff35e2b50edee966b8734a45a8519.webp" srcset="/pic/140/imgs/20261022-1/edeff35e2b50edee966b8734a45a8519.webp 140w, /pic/240/imgs/20261022-1/edeff35e2b50edee966b8734a45a8519.webp 240w, /pic/400/imgs/20261022-1/edeff35e2b50edee966b8734a45a8519.webp 400w" sizes="(max-width: 640px) 31vw, 12vw" alt="後會友期" width="200" height="300" loading="lazy" decoding="async" referrerpolicy="no-referrer">
+          <span class="card__badge">更新20261225加更版第10期</span>
+        </div>
+        <h3 class="card__title"><a href="/watch/oCME9MeCEyY">後會友期</a></h3>
+        <p class="card__meta">張萌,黃婷婷,周筆暢,厲娜,馬天宇,張泉靈,Weijia Li,甦醒,許飛,王子璇</p>
+      </article>
+      <article class="card card--c5">
+        <div class="card__thumb">
+          <img src="https://imgs.1777cdn.com/upload/vod/20261212-1/c88577dcb8aced1d918fc0fc13e30257.webp" srcset="/pic/140/imgs/20261212-1/c88577dcb8aced1d918fc0fc13e30257.webp 140w, /pic/240/imgs/20261212-1/c88577dcb8aced1d918fc0fc13e30257.webp 240w, /pic/400/imgs/20261212-1/c88577dcb8aced1d918fc0fc13e30257.webp 400w" sizes="(max-width: 640px) 31vw, 12vw" alt="宇宙閃爍請注意第二季" width="200" height="300" loading="lazy" decoding="async" referrerpolicy="no-referrer">
+          <span class="card__badge">更新至20261226期</span>
+        </div>
+        <h3 class="card__title"><a href="/watch/inqdKudS5vQ">宇宙閃爍請注意第二季</a></h3>
+        <p class="card__meta">黃曉明,黃子韜,劉耀文,邵子恆,王鶴棣,於洋</p>
+      </article>
+      <article class="card card--c2">
+        <div class="card__thumb">
+          <img src="https://imgs.1777cdn.com/upload/vod/20261121-1/b4d5a336be87a99b7080435b199bbd42.jpg" srcset="/pic/140/imgs/20261121-1/b4d5a336be87a99b7080435b199bbd42.webp 140w, /pic/240/imgs/20261121-1/b4d5a336be87a99b7080435b199bbd42.webp 240w, /pic/400/imgs/20261121-1/b4d5a336be87a99b7080435b199bbd42.webp 400w" sizes="(max-width: 640px) 31vw, 12vw" alt="奔跑吧·大灣區篇" width="200" height="300" loading="lazy" decoding="async" referrerpolicy="no-referrer">
+          <span class="card__badge">更新20261226</span>
+        </div>
+        <h3 class="card__title"><a href="/watch/guTnrVSGnpm">奔跑吧·大灣區篇</a></h3>
+        <p class="card__meta">李晨,鄭愷,沙溢,白鹿,範丞丞,張真源,孟子義,李昀銳,王祖藍</p>
+      </article>
+      <article class="card card--c5">
+        <div class="card__thumb">
+          <img src="https://img.1777cdn.com/upload/vod/20221120-1/af36791732e08f75325ee6e8f88b4dca.jpg" srcset="/pic/140/img/20221120-1/af36791732e08f75325ee6e8f88b4dca.webp 140w, /pic/240/img/20221120-1/af36791732e08f75325ee6e8f88b4dca.webp 240w, /pic/400/img/20221120-1/af36791732e08f75325ee6e8f88b4dca.webp 400w" sizes="(max-width: 640px) 31vw, 12vw" alt="藉口Go" width="200" height="300" loading="lazy" decoding="async" referrerpolicy="no-referrer">
+          <span class="card__badge">更新至20261220期</span>
+        </div>
+        <h3 class="card__title"><a href="/watch/fQHV72KCK0Q">藉口Go</a></h3>
+        <p class="card__meta">劉在錫</p>
+      </article>
+    </div>
+  </section>
+</main>
+<button type="button" class="back-to-top" data-back-top aria-label="返回頂部"><span class="ico ico--up"></span></button>
+<footer class="footer">
+  <p>&copy; 2026 劇迷Gimy — 高清追劇線上看。本站不存儲、不上傳任何視頻文件，所有視頻與圖文均引用自網絡公開的第三方資源，本站僅提供索引。</p>
+</footer>
+</body>
+</html>
