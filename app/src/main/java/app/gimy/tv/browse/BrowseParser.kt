@@ -42,7 +42,7 @@ data class ListPage(
 }
 
 object BrowseParser {
-    const val SITE = "https://gmtv.app"
+    const val SITE = app.gimy.tv.Site.URL
     private const val RATE_LIMIT_MARK = "請不要頻繁操作"
 
     /** Top-level categories (id -> name), as in the site's navigation. */
@@ -77,26 +77,26 @@ object BrowseParser {
         val doc = Jsoup.parse(html, url)
         val sections = ArrayList<Section>()
 
-        for (sec in doc.select("section.section, section.top-col")) {
+        for (sec in doc.select("section.section, section.top-col, section.rank__col")) {
             val title = sec.selectFirst("h2")?.text()?.trim().orEmpty()
             val more = sec.selectFirst("a.section__more")?.absUrl("href")?.takeIf { it.isNotEmpty() }
-            val cards = sec.select("article.card, li.top-item").mapNotNull { card(it) }
+            val cards = sec.select("article.card, li.top-item, li.rank-item").mapNotNull { card(it) }
             sections += Section(title, more, cards)
         }
 
         // Grids outside a <section>: filter pages and search results.
         val heading = doc.selectFirst(".filter-bar__title span:not(.sub)")?.text()?.trim()
-            ?: doc.selectFirst("h1.search-summary")?.text()?.trim()
+            ?: doc.selectFirst("h1.search-summary, h1.search-title, h1.page-title")?.text()?.trim()
             ?: ""
         val loose = doc.select("article.card, article.search-item")
             .filter { it.closest("section.section") == null }
             .mapNotNull { card(it) }
-        val isGridPage = doc.selectFirst(".search-list, .filter-bar") != null
+        val isGridPage = doc.selectFirst(".search-list, .filter-bar, nav.filter") != null
         if (loose.isNotEmpty() || (sections.isEmpty() && isGridPage)) sections += Section(heading, null, loose)
 
-        val filters = doc.select("div.filter-row").mapNotNull { row ->
-            val label = row.selectFirst(".filter-label")?.text()?.trim().orEmpty()
-            val options = row.select(".filter-options a[href]").map {
+        val filters = doc.select("div.filter-row, div.filter__row").mapNotNull { row ->
+            val label = row.selectFirst(".filter-label, .filter__label")?.text()?.trim().orEmpty()
+            val options = row.select(".filter-options a[href], .filter__options a[href]").map {
                 FilterOption(it.text().trim(), it.absUrl("href"), it.hasClass("active"))
             }
             if (options.isEmpty()) null else FilterRow(label, options)
@@ -118,24 +118,25 @@ object BrowseParser {
 
     private fun card(e: Element): Card? {
         val thumb = e.selectFirst("a.card__thumb, a.top-item__thumb, a.search-item__thumb")
+            ?: e.selectFirst("h3.card__title a[href], h2.search-item__title a[href], .rank-item__title a[href]")
             ?: e.selectFirst("a[href]") ?: return null
         val url = thumb.absUrl("href").ifEmpty { return null }
-        val title = (e.selectFirst("h3.card__title, a.top-item__title, h2.search-item__title")?.text()?.trim())
+        val title = (e.selectFirst("h3.card__title, a.top-item__title, h2.search-item__title, h3.rank-item__title")?.text()?.trim())
             .takeUnless { it.isNullOrEmpty() } ?: thumb.attr("aria-label").trim()
         val img = e.selectFirst("img")
         val poster = img?.let { i ->
             listOf("data-src", "data-original", "src").map { i.absUrl(it) }.firstOrNull { it.isNotEmpty() }
         }
-        var badge = e.selectFirst("span.card__badge, p.top-item__status")?.text()?.trim().orEmpty()
+        var badge = e.selectFirst("span.card__badge, p.top-item__status, p.rank-item__status")?.text()?.trim().orEmpty()
         val meta: String
         if (e.hasClass("search-item")) {
             // First meta line: "<category> · <year> · <area> · <status>"; the status doubles as the badge.
             meta = e.selectFirst("p.search-item__meta")?.text()?.trim().orEmpty()
             if (badge.isEmpty()) badge = meta.split(" · ").last().trim()
         } else {
-            meta = e.selectFirst("p.card__meta, p.top-item__cast")?.text()?.trim().orEmpty()
+            meta = e.selectFirst("p.card__meta, p.top-item__cast, p.rank-item__cast")?.text()?.trim().orEmpty()
         }
-        val rank = e.selectFirst(".top-item__rank")?.text()?.trim()?.toIntOrNull()
+        val rank = e.selectFirst(".top-item__rank, .rank-item__num")?.text()?.trim()?.toIntOrNull()
         return Card(title, url, poster, badge, meta, rank)
     }
 

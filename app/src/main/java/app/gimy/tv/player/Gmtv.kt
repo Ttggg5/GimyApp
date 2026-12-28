@@ -9,7 +9,8 @@ import java.net.URL
 import java.net.URLEncoder
 
 /*
- * How gmtv.app delivers a video (see docs/stream-research.md):
+ * How the site (gimy.as, before: gmtv.app) delivers a video (see docs/stream-research.md
+ * and docs/site-migration.md):
  *
  *   1. GET /watch/<code>        -> #player-frame[data-pk], episode list, next link
  *   2. GET /api.php/pk/q?k=<pk> -> {"c":200,"l":[{"s":sid,"n":nid,"u":url}, ...]}
@@ -102,7 +103,7 @@ object GmtvParser {
     fun parseWatchPage(html: String, pageUrl: String): WatchPage {
         val doc = Jsoup.parse(html, pageUrl)
         val frame = doc.getElementById("player-frame")
-        val ep = frame?.attr("data-ep").orEmpty()
+        val ep = frame?.attr("data-ep")?.ifEmpty { frame.attr("data-at") }.orEmpty()
         val title = doc.selectFirst("h1.watch-title a")?.text()?.trim().takeUnless { it.isNullOrEmpty() }
             ?: doc.selectFirst("h1.watch-title")?.text()?.trim().takeUnless { it.isNullOrEmpty() }
             ?: doc.title().substringBefore(" - ").trim()
@@ -115,11 +116,11 @@ object GmtvParser {
         val prev = (doc.selectFirst("a[data-step=prev]")
             ?: doc.select(".updown a").firstOrNull { "上" in it.text() })
             ?.takeIf { realHref(it.attr("href")) }?.absUrl("href")
-        val description = doc.selectFirst(".yd-text")?.select("p")?.joinToString("\n") { it.text().trim() }
+        val description = doc.selectFirst(".yd-text, .synopsis__text")?.select("p")?.joinToString("\n") { it.text().trim() }
             ?.trim()?.ifEmpty { null }
-            ?: doc.selectFirst(".yd-text")?.text()?.trim().orEmpty()
+            ?: doc.selectFirst(".yd-text, .synopsis__text")?.text()?.trim().orEmpty()
         val info = ArrayList<Pair<String, String>>()
-        doc.selectFirst("dl.yd-dl")?.children()?.let { kids ->
+        doc.selectFirst("dl.yd-dl, dl.synopsis__list")?.children()?.let { kids ->
             var label: String? = null
             for (k in kids) {
                 when (k.tagName()) {
@@ -132,12 +133,12 @@ object GmtvParser {
             ?.let { span -> span.text().substringAfter(':').substringAfter('：').trim() }.orEmpty()
         // The side list's tabs: 猜你喜歡 / 本週熱播 / 同類推薦 / 最新更新. Find "同類推薦" by its tab label.
         val relatedPanel = doc.select(".rec-tabs [data-rec]").firstOrNull { "同類" in it.text() }?.attr("data-rec")
-            ?.let { doc.selectFirst(".recommend-list[data-rec-panel=$it]") }
-        val related = relatedPanel?.select("a.recommend-item[href]").orEmpty().mapNotNull { a ->
-            val href = a.absUrl("href")
-            val title = a.selectFirst(".recommend-item__title")?.text()?.trim().orEmpty()
+            ?.let { doc.selectFirst(".recommend-list[data-rec-panel=$it], .rec-list[data-rec-panel=$it]") }
+        val related = relatedPanel?.select("a.recommend-item[href], div.rec").orEmpty().mapNotNull { a ->
+            val href = if (a.tagName() == "a") a.absUrl("href") else a.selectFirst(".rec__title a[href]")?.absUrl("href").orEmpty()
+            val title = a.selectFirst(".recommend-item__title, .rec__title")?.text()?.trim().orEmpty()
             if (href.isEmpty() || title.isEmpty() || !isWatchUrl(href) || href == pageUrl) return@mapNotNull null
-            val meta = a.selectFirst(".recommend-item__meta")?.text().orEmpty()
+            val meta = a.selectFirst(".recommend-item__meta, .rec__meta")?.text().orEmpty()
                 .split(Regex("\\s+")).mapNotNull { part -> part.substringAfter(':', "").substringAfter('：').trim().takeIf { it.isNotEmpty() } }
                 .joinToString(" · ")
             Related(title, href, a.selectFirst("img")?.absUrl("src")?.takeIf { it.isNotBlank() }, meta)

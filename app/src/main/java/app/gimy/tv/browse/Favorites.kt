@@ -54,6 +54,9 @@ class FavoriteStore(context: Context) {
 
     fun remove(key: String) = save(list().filter { it.key != key })
 
+    /** The show's address changed (the site moved). */
+    fun rebase(key: String, url: String) = save(list().map { if (it.key == key) it.copy(url = url) else it })
+
     /** Adds or removes the show of [page]; true when it is a favourite afterwards. */
     fun toggle(page: WatchPage): Boolean {
         val key = Favorite.keyOf(page)

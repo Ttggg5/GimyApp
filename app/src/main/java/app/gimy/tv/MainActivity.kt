@@ -70,7 +70,7 @@ import kotlin.math.min
 class MainActivity : AppCompatActivity() {
 
     companion object {
-        const val HOME_URL = "https://gmtv.app/"
+        const val HOME_URL = Site.URL + "/"
 
         /** Intent extra (with a /watch/ URL as data): play it with the site's own player. */
         const val EXTRA_WEB_PLAYBACK = "web_playback"
@@ -80,7 +80,7 @@ class MainActivity : AppCompatActivity() {
          * Same URL the site's own search form produces
          * (<form action="/search/-------------.html"><input name="wd">).
          */
-        const val SEARCH_FALLBACK_URL = "https://gmtv.app/search/-------------.html?wd="
+        const val SEARCH_FALLBACK_URL = Site.URL + "/search/-------------.html?wd="
 
         /** Top-level navigation is only allowed to hosts containing one of these. */
         private val ALLOWED_HOST_KEYWORDS = listOf("gmtv", "gimy")
@@ -250,7 +250,7 @@ class MainActivity : AppCompatActivity() {
             webView.loadUrl(
                 when {
                     intentUrl != null && isAllowedHost(Uri.parse(intentUrl).host) -> intentUrl
-                    last != null && isAllowedHost(Uri.parse(last).host) -> last
+                    last != null && !Site.isOld(last) && isAllowedHost(Uri.parse(last).host) -> last
                     else -> HOME_URL
                 }
             )

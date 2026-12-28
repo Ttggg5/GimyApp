@@ -372,7 +372,9 @@ class PlayerActivity : AppCompatActivity(), RemotePlayer {
     // ---------------------------------------------------------------------
 
     /** Loads an episode page (first start, next episode, episode list). */
-    private fun load(url: String) {
+    private fun load(requested: String) {
+        app.gimy.tv.SiteAliases.load(this)
+        val url = app.gimy.tv.SiteAliases.current(requested) // saved before the site moved
         savePosition()
         val gen = ++generation
         currentUrl = url

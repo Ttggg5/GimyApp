@@ -465,6 +465,10 @@ open class GridFragment : ListFragment() {
 
     protected open fun onError(e: Throwable, url: String, first: Boolean) {
         loadingMore = false
+        if (!first && e is NotFoundException) {
+            nextUrl = null // past the last page: there is nothing more
+            return
+        }
         if (first) showMessage("無法載入：${errorText(e)}") { load(url) }
         else Toast.makeText(requireContext(), "下一頁載入失敗：${errorText(e)}", Toast.LENGTH_SHORT).show()
     }

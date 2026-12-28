@@ -108,6 +108,31 @@ class PlaybackStore(context: Context) {
         prefs.edit().putString(HISTORY, out.toString()).apply()
     }
 
+    /** Episode addresses changed (the site moved): [current] gives the new one for history and positions. */
+    fun rebase(current: (String) -> String) {
+        val edit = prefs.edit()
+        for ((key, value) in prefs.all) {
+            if (!key.startsWith(POS) || value !is String) continue
+            val url = key.removePrefix(POS)
+            val new = current(url)
+            if (new == url) continue
+            if (!prefs.contains(POS + new)) edit.putString(POS + new, value)
+            edit.remove(key)
+        }
+        val items = history()
+        if (items.any { current(it.episodeUrl) != it.episodeUrl }) {
+            val out = JSONArray()
+            items.forEach {
+                out.put(
+                    JSONObject().put("vod", it.vodId).put("title", it.title).put("poster", it.poster ?: "")
+                        .put("ep", it.episodeName).put("url", current(it.episodeUrl)).put("t", it.updatedAt)
+                )
+            }
+            edit.putString(HISTORY, out.toString())
+        }
+        edit.apply()
+    }
+
     private fun prune() {
         val positions = prefs.all.filterKeys { it.startsWith(POS) }
         if (positions.size <= MAX_POSITIONS) return

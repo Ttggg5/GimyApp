@@ -34,6 +34,7 @@ import androidx.media3.exoplayer.offline.DownloadService
 import androidx.media3.exoplayer.scheduler.Requirements
 import app.gimy.tv.AppUa
 import app.gimy.tv.R
+import app.gimy.tv.SiteAliases
 import app.gimy.tv.browse.BrowseActivity
 import app.gimy.tv.player.AdFilter
 import app.gimy.tv.player.AdSkippingDataSource
@@ -83,6 +84,7 @@ object Downloads {
 
     private fun ensure(context: Context) {
         val a = context.applicationContext
+        SiteAliases.load(a) // downloads from before the site moved
         if (app === a && manager != null) return
         // Only after a new Application object in the same process (tests).
         runCatching { manager?.release() }
@@ -166,11 +168,16 @@ object Downloads {
     // Queries
     // ---------------------------------------------------------------------
 
-    fun get(context: Context, id: String): Download? {
+    /** By episode page; also finds a download made under the site's old address. */
+    fun get(context: Context, url: String): Download? {
         val m = manager(context)
-        m.currentDownloads.firstOrNull { it.request.id == id }?.let { return it }
-        return runCatching { m.downloadIndex.getDownload(id) }.getOrNull()
+        fun byId(id: String): Download? = m.currentDownloads.firstOrNull { it.request.id == id }
+            ?: runCatching { m.downloadIndex.getDownload(id) }.getOrNull()
+        return byId(url) ?: SiteAliases.old(url)?.let(::byId)
     }
+
+    /** The download id for an episode page (see [get]). */
+    private fun idOf(context: Context, url: String): String = get(context, url)?.request?.id ?: url
 
     fun completed(context: Context, id: String): Download? = get(context, id)?.takeIf { it.state == Download.STATE_COMPLETED }
 
@@ -185,7 +192,8 @@ object Downloads {
         return out.values.toList()
     }
 
-    fun info(d: Download): DownloadInfo? = DownloadInfo.parse(d.request.data)
+    fun info(d: Download): DownloadInfo? =
+        DownloadInfo.parse(d.request.data)?.rebased { SiteAliases.current(it) }
 
     fun usedBytes(context: Context): Long = runCatching { cache(context).cacheSpace }.getOrDefault(0L)
 
@@ -226,14 +234,15 @@ object Downloads {
     // Actions
     // ---------------------------------------------------------------------
 
-    fun pause(context: Context, id: String) = manager(context).setStopReason(id, STOP_PAUSED)
+    fun pause(context: Context, url: String) = manager(context).setStopReason(idOf(context, url), STOP_PAUSED)
 
-    fun resume(context: Context, id: String) {
-        manager(context).setStopReason(id, Download.STOP_REASON_NONE)
+    fun resume(context: Context, url: String) {
+        manager(context).setStopReason(idOf(context, url), Download.STOP_REASON_NONE)
         startService(context)
     }
 
-    fun remove(context: Context, id: String) {
+    fun remove(context: Context, url: String) {
+        val id = idOf(context, url)
         pendingAdds.remove(id)
         manager(context).removeDownload(id)
         startService(context)
@@ -249,10 +258,10 @@ object Downloads {
         main.post {
             val m = manager(a)
             val old = get(a, info.url)
-            if (old != null && old.request.uri != request.uri) {
-                // Another line: drop the old data first, then add (see onDownloadRemoved).
-                pendingAdds[info.url] = request
-                m.removeDownload(info.url)
+            if (old != null && (old.request.uri != request.uri || old.request.id != request.id)) {
+                // Another line (or an id from the old site): drop the old data first, then add (see onDownloadRemoved).
+                pendingAdds[old.request.id] = request
+                m.removeDownload(old.request.id)
             } else {
                 m.addDownload(request)
             }
@@ -271,7 +280,8 @@ object Downloads {
             var added = 0
             var lastName = ""
             var error: String? = null
-            for (url in urls) {
+            for (saved in urls) {
+                val url = SiteAliases.current(saved) // a retry may pass an old-site id
                 val existing = get(a, url)
                 if (existing != null && existing.state != Download.STATE_FAILED) continue
                 if (freeBytes(a) < MIN_FREE_BYTES) {

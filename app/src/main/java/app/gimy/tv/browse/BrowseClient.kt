@@ -8,6 +8,9 @@ import java.net.URL
 /** Cloudflare asks for a browser check (search pages): verify in a WebView, then retry. */
 class ChallengeException(val url: String) : IOException("需要通過安全驗證")
 
+/** HTTP 404: e.g. a listing page past the last one (gimy.as). */
+class NotFoundException : IOException("找不到頁面（404）")
+
 /** The site allows one search every 5 seconds. */
 class RateLimitedException : IOException("搜尋太頻繁，請稍後再試")
 
@@ -46,6 +49,7 @@ class BrowseClient(private val userAgent: String) {
             val body = (if (code in 200..299) conn.inputStream else conn.errorStream)
                 ?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
             if (BrowseParser.isChallenge(code, conn.getHeaderField("cf-mitigated"), body)) throw ChallengeException(url)
+            if (code == 404) throw NotFoundException()
             if (code !in 200..299) throw IOException("連線失敗（HTTP $code）")
             if (search && BrowseParser.isRateLimited(body)) throw RateLimitedException()
             val page = BrowseParser.parse(body, conn.url.toString())

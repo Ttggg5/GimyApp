@@ -106,7 +106,7 @@ class BrowseParserTest {
 
     @Test
     fun searchResults() {
-        val p = parse("search_liangjing_raw_http.html", BrowseParser.searchUrl("兩京"))
+        val p = parse("search_liangjing_raw_http.html", "https://gmtv.app/search/-------------.html?wd=x")
         assertEquals(1, p.items.size)
         val c = p.items[0]
         assertEquals("兩京十五日", c.title)
@@ -118,7 +118,7 @@ class BrowseParserTest {
 
     @Test
     fun searchPaging() {
-        val p1 = parse("search_ai_p1_browser.html", BrowseParser.searchUrl("愛"))
+        val p1 = parse("search_ai_p1_browser.html", "https://gmtv.app/search/-------------.html?wd=x")
         assertEquals(20, p1.items.size)
         assertTrue(p1.nextUrl!!.startsWith("https://gmtv.app/search/"))
         assertEquals(2, BrowseParser.pageFromUrl(p1.nextUrl!!))
@@ -129,7 +129,7 @@ class BrowseParserTest {
 
     @Test
     fun emptySearch() {
-        val p = parse("search_empty_browser.html", BrowseParser.searchUrl("qzxqzxqzx"))
+        val p = parse("search_empty_browser.html", "https://gmtv.app/search/-------------.html?wd=x")
         assertTrue(p.isEmpty)
         assertNull(p.nextUrl)
     }
@@ -148,9 +148,9 @@ class BrowseParserTest {
 
     @Test
     fun urls() {
-        assertEquals("https://gmtv.app/search/-------------.html?wd=%E5%85%A9%E4%BA%AC", BrowseParser.searchUrl(" 兩京 "))
-        assertEquals("https://gmtv.app/show/13-----------.html", BrowseParser.listingUrl("https://gmtv.app/type/13.html"))
-        assertEquals("https://gmtv.app/show/2-----------.html", BrowseParser.listingUrl("https://gmtv.app/type/2-3.html"))
+        assertEquals("https://gimy.as/search/-------------.html?wd=%E5%85%A9%E4%BA%AC", BrowseParser.searchUrl(" 兩京 "))
+        assertEquals("https://gimy.as/show/13-----------.html", BrowseParser.listingUrl("https://gmtv.app/type/13.html"))
+        assertEquals("https://gimy.as/show/2-----------.html", BrowseParser.listingUrl("https://gmtv.app/type/2-3.html"))
         assertEquals("https://gmtv.app/label/top.html", BrowseParser.listingUrl("https://gmtv.app/label/top.html"))
         assertEquals(1, BrowseParser.pageFromUrl("https://gmtv.app/show/2-----------.html"))
         assertEquals(5, BrowseParser.pageFromUrl("https://gmtv.app/type/13-5.html"))

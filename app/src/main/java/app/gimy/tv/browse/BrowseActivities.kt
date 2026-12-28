@@ -260,6 +260,8 @@ class BrowseActivity : BaseBrowseActivity() {
             if (savedInstanceState == null && downloads >= 0 && intent.getBooleanExtra(EXTRA_DOWNLOADS, false)) downloads
             else savedInstanceState?.getInt("dest") ?: home
         )
+        // History, favourites and downloads saved on the old domain.
+        if (savedInstanceState == null) app.gimy.tv.SiteMigration.start(this)
         // Downloads that were waiting (e.g. the service could not start in the background).
         if (!railLayout && java.io.File(filesDir, "downloads").exists()) {
             handler.postDelayed({ app.gimy.tv.download.Downloads.startService(this) }, 1500)
@@ -684,7 +686,7 @@ class VerifyActivity : AppCompatActivity() {
     private fun check() {
         if (finished) return
         val js = "(function(){return JSON.stringify({" +
-            "ok:!!document.querySelector('.search-list,.search-summary')," +
+            "ok:!!document.querySelector('.search-list,.search-summary,.search-title')," +
             "limited:document.title.indexOf('請不要頻繁操作')>=0})})()"
         webView.evaluateJavascript(js) { raw ->
             val o = try {

@@ -47,6 +47,14 @@ data class DownloadInfo(
         prevUrl = prevUrl?.takeIf(available),
     )
 
+    /** The same episode with its addresses replaced (the site moved, see SiteAliases). */
+    fun rebased(current: (String) -> String): DownloadInfo = copy(
+        url = current(url),
+        episodes = episodes.map { it.copy(url = current(it.url)) },
+        nextUrl = nextUrl?.let(current),
+        prevUrl = prevUrl?.let(current),
+    )
+
     fun toJson(): ByteArray {
         val eps = JSONArray()
         episodes.forEach { eps.put(JSONArray().put(it.name).put(it.url)) }

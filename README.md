@@ -1,6 +1,6 @@
 # Gimy TV
 
-這是 [gmtv.app](https://gmtv.app/) 的 Android 外殼 App，讓 **Google TV / Android TV 遙控器** 和 **手機** 都更容易操作。
+這是 [gimy.as](https://gimy.as/) 的 Android 外殼 App，讓 **Google TV / Android TV 遙控器** 和 **手機** 都更容易操作。
 
 ## 功能
 
@@ -146,6 +146,12 @@ App 不在畫面上時自動關閉。程式在 `app/src/main/java/app/gimy/tv/ca
 寬螢幕（展開、平板，≥600dp）切成平板版面：導覽改成左側導覽列；首頁海報每列 3 欄（折起）→ 4–7 欄（展開）；排行、紀錄、搜尋結果寬時變成 2 欄；
 影片頁寬時按鈕回到介紹旁、海報放大；選單在寬螢幕置中、不會拉得很長；下載頁置中限制寬度。
 大螢幕用的尺寸（`values-television/dimens.xml`）只給電視用，手機展開後不會套到電視的大邊距。
+
+## 網站網址（gmtv.app → gimy.as）
+
+網站 2026-12 搬到 https://gimy.as（調查見 `docs/site-migration.md`）。新站版型不同、影片代碼全部換新，解析器兩種版型都支援。
+裝置上已存的最愛、觀看紀錄、播放進度、下載，在 App 開啟時自動轉到新網址（影片 id ＋集名，`SiteMigration.kt`）。
+網站帳號的登入沒有放進 App：只能用 Google 登入，而 Google 不允許在 App 內嵌網頁登入。
 
 ## 我的最愛
 
