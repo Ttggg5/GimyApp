@@ -36,6 +36,9 @@ class DetailView(
     private val episodes: RecyclerView = root.findViewById(R.id.episodes)
     private val images = loadImages
     val play: Button = root.findViewById(R.id.play)
+    /** Favourite: a text button on TV, a heart beside the title on phones. */
+    private val favorite: Button = root.findViewById(R.id.favorite)
+    private val favoriteIcon: ImageView = root.findViewById(R.id.favoriteIcon)
     private val adapter = EpisodeAdapter(onEpisode)
 
     private val root = root
@@ -96,6 +99,20 @@ class DetailView(
             content.setPadding(pad, pad, pad, pad)
             title.textSize = if (isNarrow) 22f else 28f
         }
+    }
+
+    /** Sets what both favourite controls do. */
+    fun onFavorite(action: () -> Unit) {
+        favorite.setOnClickListener { action() }
+        favoriteIcon.setOnClickListener { action() }
+    }
+
+    fun bindFavorite(on: Boolean) {
+        favorite.visibility = if (tv) View.VISIBLE else View.GONE
+        favoriteIcon.visibility = if (tv) View.GONE else View.VISIBLE
+        favorite.text = if (on) "♥  已加入最愛" else "♡  加入最愛"
+        favoriteIcon.setImageResource(if (on) R.drawable.ic_favorite else R.drawable.ic_favorite_border)
+        favoriteIcon.contentDescription = if (on) "從最愛移除" else "加入最愛"
     }
 
     fun updateSpanCount(width: Int) {

@@ -704,3 +704,56 @@ class HistoryFragment : ListFragment() {
         )
     }
 }
+
+/** "我的最愛". Phone: list with a remove button; TV: grid (long-press to remove). */
+class FavoritesFragment : ListFragment() {
+    private lateinit var adapter: CardAdapter
+
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        super.onViewCreated(view, savedInstanceState)
+        val style = if (isTv) CardStyle.GRID else CardStyle.LIST
+        adapter = CardAdapter(style, onClick = { host.openCard(it) }, onRemove = { confirmRemove(it) })
+        if (style == CardStyle.GRID) {
+            val layout = GridLayoutManager(requireContext(), 3)
+            list.layoutManager = layout
+            applyGridPadding()
+            list.addOnLayoutChangeListener { v, l, _, r, _, ol, _, or, _ ->
+                if (r - l != or - ol) v.post { layout.spanCount = gridSpans(v.width) }
+            }
+        } else {
+            app.gimy.tv.ui.Adaptive.adaptiveList(list)
+        }
+        list.adapter = adapter
+    }
+
+    override fun onResume() {
+        super.onResume()
+        refresh() // back from a show page: it may have been added or removed
+    }
+
+    override fun refresh() {
+        if (view == null) return
+        val history = PlaybackStore(requireContext()).history()
+        val items = FavoriteStore(requireContext()).list().map { f ->
+            val seen = history.firstOrNull { it.vodId.toString() == f.key }?.episodeName.orEmpty()
+            Card(f.title, f.url, f.poster, if (seen.isBlank()) "" else "看到 $seen", f.meta)
+        }
+        adapter.submit(items)
+        if (items.isEmpty()) showMessage("還沒有最愛的影片\n在影片介紹頁按愛心就能加入") else hideState()
+    }
+
+    private fun confirmRemove(card: Card) {
+        val store = FavoriteStore(requireContext())
+        val entry = store.list().firstOrNull { it.url == card.url } ?: return
+        OptionSheet.show(
+            requireContext(), "移除最愛", "從我的最愛移除「${card.title}」？",
+            listOf(
+                OptionSheet.Option("移除", R.drawable.ic_delete) {
+                    store.remove(entry.key)
+                    refresh()
+                },
+                OptionSheet.Option("取消", R.drawable.ic_close),
+            ),
+        )
+    }
+}

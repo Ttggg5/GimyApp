@@ -54,6 +54,10 @@ class FoldableTest {
         val d = DetailView(root, loadImages = false) {}
         val actions = root.findViewById<View>(R.id.actions)
         val content = root.findViewById<LinearLayout>(R.id.content)
+        // Phones (folded or not) get the heart beside the title, not the TV's text button.
+        d.bindFavorite(false)
+        assertEquals(View.VISIBLE, root.findViewById<View>(R.id.favoriteIcon).visibility)
+        assertEquals(View.GONE, root.findViewById<View>(R.id.favorite).visibility)
         d.applyWidth(380f)
         assertSame("narrow: own row", content, actions.parent)
         assertEquals(View.VISIBLE, root.findViewById<View>(R.id.webIcon).visibility)
@@ -81,7 +85,7 @@ class FoldableTest {
         val bottom = a.findViewById<LinearLayout>(R.id.nav)
         fun homeGrid() = homeList().adapter as app.gimy.tv.browse.SectionGridAdapter
         assertEquals(3, spans())
-        assertEquals(5, bottom.childCount)
+        assertEquals(6, bottom.childCount)
         assertEquals(View.GONE, side.visibility)
 
         // Unfold.
@@ -95,7 +99,7 @@ class FoldableTest {
         homeGrid().submit(listOf(app.gimy.tv.browse.Section("繼續觀看", null, listOf(app.gimy.tv.browse.Card("a", "u", null, "", "")))), emptyList())
         assertEquals(spans(), (homeList().layoutManager as GridLayoutManager).spanSizeLookup.getSpanSize(0))
         assertEquals("tablet: rail on the left", View.VISIBLE, side.visibility)
-        assertEquals(5, side.childCount)
+        assertEquals(6, side.childCount)
         assertEquals(View.GONE, bottom.visibility)
         assertTrue(side.getChildAt(0).isSelected) // 首頁 still selected
 
@@ -104,7 +108,7 @@ class FoldableTest {
         c.configurationChange()
         resize(a, looper)
         assertEquals(3, spans())
-        assertEquals(5, bottom.childCount)
+        assertEquals(6, bottom.childCount)
         assertEquals(View.VISIBLE, bottom.visibility)
         assertEquals(View.GONE, side.visibility)
         c.pause().stop().destroy()

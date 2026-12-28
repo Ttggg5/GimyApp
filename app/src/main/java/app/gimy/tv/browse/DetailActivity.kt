@@ -99,6 +99,7 @@ class DetailActivity : AppCompatActivity() {
         }
 
         views.play.setOnClickListener { playEpisode(playTarget()) }
+        views.onFavorite { toggleFavorite() }
         findViewById<View>(R.id.cast).apply {
             visibility = if (app.gimy.tv.GimyApplication.isTv(this@DetailActivity)) View.GONE else View.VISIBLE
             setOnClickListener {
@@ -150,9 +151,17 @@ class DetailActivity : AppCompatActivity() {
         stateView.visibility = View.GONE
         content.visibility = View.VISIBLE
         views.bind(p)
+        views.bindFavorite(FavoriteStore(this).contains(Favorite.keyOf(p)))
         refreshProgress()
         scroll.scrollTo(0, 0)
         views.play.requestFocus()
+    }
+
+    private fun toggleFavorite() {
+        val p = page ?: return
+        val on = FavoriteStore(this).toggle(p)
+        views.bindFavorite(on)
+        Toast.makeText(this, if (on) "已加入我的最愛" else "已從我的最愛移除", Toast.LENGTH_SHORT).show()
     }
 
     /** Updates the play button and the last-watched mark from the history. */

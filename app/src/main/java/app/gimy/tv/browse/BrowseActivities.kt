@@ -186,6 +186,7 @@ class BrowseActivity : BaseBrowseActivity() {
         Dest("首頁", R.drawable.ic_home, { HomeFragment() }),
         Dest("分類", R.drawable.ic_category, { GridFragment.of(BrowseParser.allUrl(BrowseParser.CATEGORIES[0].first), categories = true) }),
         Dest("排行", R.drawable.ic_rank, { RankingFragment() }),
+        Dest("最愛", R.drawable.ic_favorite, { FavoritesFragment() }),
         Dest("紀錄", R.drawable.ic_history, { HistoryFragment() }),
         Dest(DOWNLOADS_LABEL, R.drawable.ic_download, { app.gimy.tv.download.DownloadsFragment() }),
     )
@@ -199,6 +200,7 @@ class BrowseActivity : BaseBrowseActivity() {
             Dest(name, icons[id] ?: R.drawable.ic_category, { GridFragment.of(BrowseParser.allUrl(id)) })
         } + listOf(
             Dest("排行", R.drawable.ic_rank, { RowsFragment.of(BrowseParser.SITE + "/label/top.html") }),
+            Dest("最愛", R.drawable.ic_favorite, { FavoritesFragment() }),
             Dest("紀錄", R.drawable.ic_history, { HistoryFragment() }),
             Dest("更多", R.drawable.ic_more_horiz, null) { showOptions() },
             Dest(WEB_LABEL, R.drawable.ic_web, null) { switchToWeb() },
@@ -319,9 +321,15 @@ class BrowseActivity : BaseBrowseActivity() {
         val target = if (wide) side else nav
         if (navItems.isEmpty() || navItems[0].parent === target) return
         val d = resources.displayMetrics.density
+        // A short window (phone held sideways) has less room: tighter items so all of them fit.
+        val short = resources.configuration.screenHeightDp < 560
+        val top = if (short) 8 else 72
+        val gap = if (short) 0 else 8
+        val height = if (short) ((resources.configuration.screenHeightDp - top) / navItems.size.coerceAtLeast(1)).coerceIn(44, 64) else 64
+        side.setPadding(0, (top * d).toInt(), 0, 0)
         navItems.forEach { (it.parent as? ViewGroup)?.removeView(it) }
         navItems.forEach { v ->
-            val lp = if (wide) LinearLayout.LayoutParams((72 * d).toInt(), (64 * d).toInt()).apply { bottomMargin = (8 * d).toInt() }
+            val lp = if (wide) LinearLayout.LayoutParams((72 * d).toInt(), (height * d).toInt()).apply { bottomMargin = (gap * d).toInt() }
             else LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f)
             target.addView(v, lp)
         }

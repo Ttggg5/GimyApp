@@ -153,6 +153,37 @@ class ScreensStartTest {
         c.destroy()
     }
 
+    /** 我的最愛: the tab lists what was added, newest first, and is empty again after removing. */
+    @Test fun favoritesTab() {
+        val store = app.gimy.tv.browse.FavoriteStore(ctx)
+        fun page(vod: Long, title: String) = app.gimy.tv.player.WatchPage(
+            url = "https://gmtv.app/watch/x$vod", title = title, pk = "", vodId = vod, poster = null,
+            episodes = emptyList(), nextUrl = null, prevUrl = null,
+        )
+        assertTrue(store.toggle(page(1, "甲")))
+        assertTrue(store.toggle(page(2, "乙")))
+        // Another episode page of the same show is the same favourite.
+        assertFalse(store.toggle(page(1, "甲").copy(url = "https://gmtv.app/watch/other")))
+        assertTrue(store.toggle(page(1, "甲")))
+        assertEquals(listOf("甲", "乙"), store.list().map { it.title })
+
+        prefs.edit().putBoolean(BrowseActivity.PREF_NATIVE, true).commit()
+        val c = Robolectric.buildActivity(BrowseActivity::class.java).setup()
+        val looper = shadowOf(Looper.getMainLooper())
+        looper.idle()
+        val nav = c.get().findViewById<android.view.ViewGroup>(app.gimy.tv.R.id.nav)
+        (0 until nav.childCount).map { nav.getChildAt(it) }.first { it.contentDescription == "最愛" }.performClick()
+        looper.idle()
+        val f = c.get().supportFragmentManager.fragments.first { it.isVisible } as app.gimy.tv.browse.FavoritesFragment
+        val list = f.requireView().findViewById<androidx.recyclerview.widget.RecyclerView>(app.gimy.tv.R.id.list)
+        assertEquals(2, list.adapter!!.itemCount)
+        store.remove("1")
+        store.remove("2")
+        f.refresh()
+        assertEquals(0, list.adapter!!.itemCount)
+        c.pause().stop().destroy()
+    }
+
     @Test fun remoteControl() = start<app.gimy.tv.cast.RemoteControlActivity>(
         app.gimy.tv.cast.RemoteControlActivity.intent(ctx, app.gimy.tv.cast.CastDevice("客廳電視", "127.0.0.1", 1))
     )

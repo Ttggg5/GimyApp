@@ -56,13 +56,30 @@
                     android:layout_weight="1"
                     android:orientation="vertical">
 
-                    <TextView
-                        android:id="@+id/title"
-                        android:layout_width="wrap_content"
+                    <LinearLayout
+                        android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:textColor="@color/text_primary"
-                        android:textSize="@dimen/detail_title"
-                        android:textStyle="bold" />
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:id="@+id/title"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:textColor="@color/text_primary"
+                            android:textSize="@dimen/detail_title"
+                            android:textStyle="bold" />
+
+                        <!-- Phones: favourite, beside the title (the action row is full). -->
+                        <ImageButton
+                            android:id="@+id/favoriteIcon"
+                            android:layout_width="44dp"
+                            android:layout_height="44dp"
+                            android:background="@drawable/icon_btn_bg"
+                            android:contentDescription="加入最愛"
+                            android:src="@drawable/ic_favorite_border"
+                            android:tint="@color/accent" />
+                    </LinearLayout>
 
                     <TextView
                         android:id="@+id/meta"
@@ -125,6 +142,14 @@
                             style="@style/SecondaryButton"
                             android:layout_marginStart="12dp"
                             android:text="網頁版" />
+
+                        <!-- TV: favourite as a button with text. -->
+                        <Button
+                            android:id="@+id/favorite"
+                            style="@style/SecondaryButton"
+                            android:layout_marginStart="12dp"
+                            android:text="♡  加入最愛"
+                            android:visibility="gone" />
 
                         <!-- Narrow phones: "網頁版" as an icon (DetailView), so the play button keeps its text. -->
                         <ImageButton
