@@ -159,7 +159,7 @@ class BrowseActivity : BaseBrowseActivity() {
         const val EXTRA_DOWNLOADS = "open_downloads"
         private const val PREF_HELP = "browse_help_shown"
         private const val WEB_LABEL = "網頁版"
-        private const val DOWNLOADS_LABEL = "下載"
+        private const val LIBRARY_LABEL = "我的"
 
         fun nativeEnabled(context: Context) =
             context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(PREF_NATIVE, true)
@@ -190,9 +190,7 @@ class BrowseActivity : BaseBrowseActivity() {
         Dest("首頁", R.drawable.ic_home, { HomeFragment() }),
         Dest("分類", R.drawable.ic_category, { GridFragment.of(BrowseParser.allUrl(BrowseParser.CATEGORIES[0].first), categories = true) }),
         Dest("排行", R.drawable.ic_rank, { RankingFragment() }),
-        Dest("最愛", R.drawable.ic_favorite, { FavoritesFragment() }),
-        Dest("紀錄", R.drawable.ic_history, { HistoryFragment() }),
-        Dest(DOWNLOADS_LABEL, R.drawable.ic_download, { app.gimy.tv.download.DownloadsFragment() }),
+        Dest(LIBRARY_LABEL, R.drawable.ic_person, { LibraryFragment.of(null) }),
     )
 
     private fun tvDests(): List<Dest> {
@@ -259,11 +257,8 @@ class BrowseActivity : BaseBrowseActivity() {
             findViewById<View>(R.id.moreButton).setOnClickListener { showOptions() }
         }
 
-        val downloads = dests.indexOfFirst { it.label == DOWNLOADS_LABEL }
-        select(
-            if (savedInstanceState == null && downloads >= 0 && intent.getBooleanExtra(EXTRA_DOWNLOADS, false)) downloads
-            else savedInstanceState?.getInt("dest") ?: home
-        )
+        select(savedInstanceState?.getInt("dest") ?: home)
+        if (savedInstanceState == null && intent.getBooleanExtra(EXTRA_DOWNLOADS, false)) openDownloads()
         // History, favourites and downloads saved on the old domain.
         if (savedInstanceState == null) app.gimy.tv.SiteMigration.start(this)
         // Downloads that were waiting (e.g. the service could not start in the background).
@@ -284,7 +279,15 @@ class BrowseActivity : BaseBrowseActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         if (!::dests.isInitialized || !intent.getBooleanExtra(EXTRA_DOWNLOADS, false)) return
-        dests.indexOfFirst { it.label == DOWNLOADS_LABEL }.takeIf { it >= 0 }?.let { select(it) }
+        openDownloads()
+    }
+
+    /** From the download notification: "我的" -> 下載 (phones only). */
+    private fun openDownloads() {
+        val i = dests.indexOfFirst { it.label == LIBRARY_LABEL }
+        if (i < 0) return
+        select(i)
+        (currentFragment() as? LibraryFragment)?.select(LibraryFragment.Tab.DOWNLOADS)
     }
 
     override fun onResume() {
@@ -333,6 +336,7 @@ class BrowseActivity : BaseBrowseActivity() {
             when (it) {
                 is FavoritesFragment, is HistoryFragment -> (it as ListFragment).refresh()
                 is HomeFragment -> it.historyChanged()
+                is LibraryFragment -> it.refresh()
             }
         }
         app.gimy.tv.SiteMigration.start(this) // entries from a device still on the old domain
@@ -418,6 +422,7 @@ class BrowseActivity : BaseBrowseActivity() {
     /** "重新整理": the section on screen loads again from the site. */
     private fun refreshCurrent() {
         (currentFragment() as? ListFragment)?.refresh()
+        (currentFragment() as? LibraryFragment)?.refresh()
     }
 
     /** Phone layout: the navigation items in a rail on the left ([wide]) or in the bottom bar. */

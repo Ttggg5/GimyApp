@@ -149,13 +149,6 @@ abstract class ListFragment : Fragment(R.layout.fragment_list) {
     /** "重新整理": loads the screen again from the site (not from the short-lived cache). */
     open fun refresh() {}
 
-    /** Phones: a "與電視同步" button above favourites and history. */
-    protected fun addSyncButton() {
-        header.visibility = View.VISIBLE
-        header.removeAllViews()
-        chip(header, "⇄  與電視同步") { (activity as? BrowseActivity)?.openSync() }
-    }
-
     /** First focusable view in the list (for the remote). */
     open fun focusContent(): Boolean {
         if (view == null) return false
@@ -691,7 +684,6 @@ class HistoryFragment : ListFragment() {
             app.gimy.tv.ui.Adaptive.adaptiveList(list)
         }
         list.adapter = adapter
-        if (!isTv) addSyncButton()
     }
 
     override fun onResume() {
@@ -741,7 +733,6 @@ class FavoritesFragment : ListFragment() {
             app.gimy.tv.ui.Adaptive.adaptiveList(list)
         }
         list.adapter = adapter
-        if (!isTv) addSyncButton()
     }
 
     override fun onResume() {

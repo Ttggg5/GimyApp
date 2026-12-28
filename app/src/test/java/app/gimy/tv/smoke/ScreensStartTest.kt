@@ -68,7 +68,8 @@ class ScreensStartTest {
         val intent = Intent(ctx, BrowseActivity::class.java).putExtra(BrowseActivity.EXTRA_DOWNLOADS, true)
         val c = Robolectric.buildActivity(BrowseActivity::class.java, intent).setup()
         shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(2))
-        val f = c.get().supportFragmentManager.fragments.firstOrNull { it.isVisible }
+        val library = c.get().supportFragmentManager.fragments.firstOrNull { it.isVisible } as app.gimy.tv.browse.LibraryFragment
+        val f = library.current
         assertTrue("downloads tab shown, got $f", f is app.gimy.tv.download.DownloadsFragment)
         val text = f!!.requireView().findViewById<android.widget.TextView>(app.gimy.tv.R.id.stateText).text.toString()
         assertTrue(text, text.startsWith("還沒有下載的影片"))
@@ -172,9 +173,18 @@ class ScreensStartTest {
         val looper = shadowOf(Looper.getMainLooper())
         looper.idle()
         val nav = c.get().findViewById<android.view.ViewGroup>(app.gimy.tv.R.id.nav)
-        (0 until nav.childCount).map { nav.getChildAt(it) }.first { it.contentDescription == "最愛" }.performClick()
+        assertEquals(4, nav.childCount)
+        (0 until nav.childCount).map { nav.getChildAt(it) }.first { it.contentDescription == "我的" }.performClick()
         looper.idle()
-        val f = c.get().supportFragmentManager.fragments.first { it.isVisible } as app.gimy.tv.browse.FavoritesFragment
+        val library = c.get().supportFragmentManager.fragments.first { it.isVisible } as app.gimy.tv.browse.LibraryFragment
+        // All three lists are reachable from here.
+        library.select(app.gimy.tv.browse.LibraryFragment.Tab.DOWNLOADS)
+        assertTrue(library.current is app.gimy.tv.download.DownloadsFragment)
+        library.select(app.gimy.tv.browse.LibraryFragment.Tab.HISTORY)
+        assertTrue(library.current is app.gimy.tv.browse.HistoryFragment)
+        library.select(app.gimy.tv.browse.LibraryFragment.Tab.FAVORITES)
+        looper.idle()
+        val f = library.current as app.gimy.tv.browse.FavoritesFragment
         val list = f.requireView().findViewById<androidx.recyclerview.widget.RecyclerView>(app.gimy.tv.R.id.list)
         assertEquals(2, list.adapter!!.itemCount)
         store.remove("1")

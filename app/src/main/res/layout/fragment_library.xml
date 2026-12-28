@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Phone "我的": 最愛 / 紀錄 / 下載 switched at the top, each with its own list below. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingHorizontal="@dimen/screen_padding"
+        android:paddingVertical="6dp">
+
+        <LinearLayout
+            android:id="@+id/libraryTabs"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="horizontal" />
+
+        <ImageButton
+            android:id="@+id/librarySync"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:background="@drawable/icon_btn_bg"
+            android:contentDescription="與電視同步"
+            android:src="@drawable/ic_swap"
+            android:tint="@color/text_primary" />
+    </LinearLayout>
+
+    <FrameLayout
+        android:id="@+id/libraryContent"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1" />
+</LinearLayout>

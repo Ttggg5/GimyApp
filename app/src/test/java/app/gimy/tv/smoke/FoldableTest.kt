@@ -85,7 +85,7 @@ class FoldableTest {
         val bottom = a.findViewById<LinearLayout>(R.id.nav)
         fun homeGrid() = homeList().adapter as app.gimy.tv.browse.SectionGridAdapter
         assertEquals(3, spans())
-        assertEquals(6, bottom.childCount)
+        assertEquals(4, bottom.childCount)
         assertEquals(View.GONE, side.visibility)
 
         // Unfold.
@@ -99,7 +99,7 @@ class FoldableTest {
         homeGrid().submit(listOf(app.gimy.tv.browse.Section("繼續觀看", null, listOf(app.gimy.tv.browse.Card("a", "u", null, "", "")))), emptyList())
         assertEquals(spans(), (homeList().layoutManager as GridLayoutManager).spanSizeLookup.getSpanSize(0))
         assertEquals("tablet: rail on the left", View.VISIBLE, side.visibility)
-        assertEquals(6, side.childCount)
+        assertEquals(4, side.childCount)
         assertEquals(View.GONE, bottom.visibility)
         assertTrue(side.getChildAt(0).isSelected) // 首頁 still selected
 
@@ -108,7 +108,7 @@ class FoldableTest {
         c.configurationChange()
         resize(a, looper)
         assertEquals(3, spans())
-        assertEquals(6, bottom.childCount)
+        assertEquals(4, bottom.childCount)
         assertEquals(View.VISIBLE, bottom.visibility)
         assertEquals(View.GONE, side.visibility)
         c.pause().stop().destroy()
