@@ -21,28 +21,19 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
-import androidx.media3.common.util.Clock
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.datasource.DataSourceBitmapLoader
-import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
-import androidx.media3.transformer.Composition
-import androidx.media3.transformer.DefaultAssetLoaderFactory
-import androidx.media3.transformer.DefaultDecoderFactory
-import androidx.media3.transformer.ExportException
-import androidx.media3.transformer.ExportResult
-import androidx.media3.transformer.ProgressHolder
-import androidx.media3.transformer.Transformer
 import app.gimy.tv.R
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Exports downloaded episodes as .mp4 files in Movies/GimyTV (visible to the
  * gallery and other players). The stored HLS (already without the ad
- * segments) is repackaged by Media3 Transformer: H.264 / AAC are copied into
- * MP4 without re-encoding; other audio is converted. Offline: reads only the
- * download. One episode at a time, with a progress notification.
+ * segments) is repackaged by [Mp4Remuxer]: picture and sound are copied as
+ * they are. Offline: reads only the download. One episode at a time, with a
+ * progress notification.
  */
 @OptIn(UnstableApi::class)
 class ExportService : Service() {
@@ -85,23 +76,10 @@ class ExportService : Service() {
     private val main = Handler(Looper.getMainLooper())
     private val io = Executors.newSingleThreadExecutor()
     private val queue = ArrayDeque<String>()
-    private var transformer: Transformer? = null
     private var currentId: String? = null
     private var currentName = ""
-    private var saving = false
-    private val holder = ProgressHolder()
-
-    private val tick = object : Runnable {
-        override fun run() {
-            val t = transformer ?: return
-            val id = currentId ?: return
-            if (t.getProgress(holder) == Transformer.PROGRESS_STATE_AVAILABLE) {
-                progress[id] = holder.progress
-                notifyProgress()
-            }
-            main.postDelayed(this, 1000)
-        }
-    }
+    /** Set to stop the export that is running. */
+    private var cancel: AtomicBoolean? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -109,24 +87,20 @@ class ExportService : Service() {
         ServiceCompat.startForeground(this, NOTIFICATION_ID, progressNotification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
         intent?.getStringExtra(EXTRA_CANCEL)?.let { id ->
             queue.remove(id)
-            if (id == currentId) {
-                transformer?.cancel()
-                finishCurrent()
-                next()
-            } else if (transformer == null && !saving && queue.isEmpty()) stopAll()
+            if (id == currentId) cancel?.set(true) // the worker then moves on
+            else if (currentId == null && queue.isEmpty()) stopAll()
             return START_NOT_STICKY
         }
         intent?.getStringArrayListExtra(EXTRA_IDS)?.forEach { id ->
             if (id != currentId && id !in queue) queue.addLast(id)
         }
-        if (transformer == null && !saving) next()
+        if (currentId == null) next()
         return START_NOT_STICKY
     }
 
     override fun onDestroy() {
         main.removeCallbacksAndMessages(null)
-        transformer?.cancel()
-        transformer = null
+        cancel?.set(true)
         progress.clear()
         io.shutdown()
         super.onDestroy()
@@ -142,54 +116,47 @@ class ExportService : Service() {
         }
         currentId = id
         currentName = fileName(info)
+        val name = currentName
         val temp = tempFile()
         temp.parentFile?.mkdirs()
         temp.delete()
         // Room for the temporary file and its copy in Movies.
         if (cacheDir.usableSpace < d.bytesDownloaded + (64L shl 20)) {
-            notifyDone(null, "空間不足，無法匯出「${currentName}」")
+            notifyDone(null, "空間不足，無法匯出「${name}」")
             finishCurrent()
             return next()
         }
-        val sources = DefaultMediaSourceFactory(Downloads.offlineDataSource(this))
-        val t = Transformer.Builder(this)
-            .setAssetLoaderFactory(
-                DefaultAssetLoaderFactory(this, DefaultDecoderFactory.Builder(this).build(), Clock.DEFAULT, sources, DataSourceBitmapLoader(this))
-            )
-            .addListener(object : Transformer.Listener {
-                override fun onCompleted(composition: Composition, exportResult: ExportResult) = onExported(id, temp)
-
-                override fun onError(composition: Composition, exportResult: ExportResult, exportException: ExportException) {
-                    temp.delete()
-                    notifyDone(null, "無法匯出「${currentName}」（${exportException.errorCodeName}）")
-                    finishCurrent()
-                    next()
-                }
-            })
-            .build()
-        transformer = t
+        val stop = AtomicBoolean(false)
+        cancel = stop
         progress[id] = 0
         notifyProgress()
-        t.start(d.request.toMediaItem(), temp.path)
-        main.postDelayed(tick, 1000)
-    }
-
-    private fun tempFile() = File(cacheDir, "export/current.mp4")
-
-    /** Moves the finished file to Movies/GimyTV (off the main thread). */
-    private fun onExported(id: String, temp: File) {
-        transformer = null
-        saving = true
-        progress[id] = 100
-        val name = currentName
+        val source = Downloads.offlineDataSource(this)
+        val stream = d.request.uri
         io.execute {
-            val r = runCatching { save(temp, name) }
+            val result = runCatching {
+                Mp4Remuxer(source, stop::get) { percent ->
+                    main.post {
+                        if (!stop.get() && currentId == id) {
+                            progress[id] = percent
+                            notifyProgress()
+                        }
+                    }
+                }.remux(stream, temp)
+                if (stop.get()) throw Mp4Remuxer.Cancelled()
+                save(temp, name)
+            }
             temp.delete()
             main.post {
-                saving = false
-                r.fold(
+                result.fold(
                     onSuccess = { uri -> notifyDone(uri, "已匯出「$name」到「影片/$FOLDER」") },
-                    onFailure = { notifyDone(null, "無法儲存「$name」：${it.message ?: "錯誤"}") },
+                    onFailure = { e ->
+                        if (e !is Mp4Remuxer.Cancelled) {
+                            android.util.Log.e("GimyExport", "export failed", e)
+                            // Say what went wrong, so that it can be reported.
+                            val why = if (e is Mp4Remuxer.Unsupported) e.message else "${e.javaClass.simpleName}：${e.message}"
+                            notifyDone(null, "無法匯出「$name」（$why）")
+                        }
+                    },
                 )
                 finishCurrent()
                 next()
@@ -197,6 +164,9 @@ class ExportService : Service() {
         }
     }
 
+    private fun tempFile() = File(cacheDir, "export/current.mp4")
+
+    /** Moves the finished file to Movies/GimyTV. Blocking. */
     private fun save(temp: File, name: String): Uri {
         if (Build.VERSION.SDK_INT >= 29) {
             val values = ContentValues().apply {
@@ -229,10 +199,9 @@ class ExportService : Service() {
     }
 
     private fun finishCurrent() {
-        main.removeCallbacks(tick)
         currentId?.let { progress.remove(it) }
         currentId = null
-        transformer = null
+        cancel = null
     }
 
     private fun stopAll() {

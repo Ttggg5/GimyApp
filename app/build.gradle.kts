@@ -105,8 +105,8 @@ dependencies {
     implementation("androidx.media3:media3-exoplayer:1.9.0")
     implementation("androidx.media3:media3-exoplayer-hls:1.9.0")
     implementation("androidx.media3:media3-ui:1.9.0")
-    // Export downloads as MP4 (transmux, no re-encoding when possible).
-    implementation("androidx.media3:media3-transformer:1.9.0")
+    // Export downloads as MP4 (Mp4Remuxer: copies the streams, no re-encoding).
+    implementation("androidx.media3:media3-muxer:1.9.0")
     implementation("org.jsoup:jsoup:1.18.3")
 
     // Native browse screens (phase 2).

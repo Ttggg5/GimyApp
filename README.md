@@ -179,8 +179,8 @@ App 不在畫面上時自動關閉。程式在 `app/src/main/java/app/gimy/tv/ca
 - 已下載的集數直接離線播放（也會記住進度、接著播已下載的下一集）。
 - 一集 1080p 約 0.7–1 GB，存在 App 內部空間（解除安裝時一併刪除）。
 - 匯出成 MP4：「下載」分頁的集數（或整部）選「匯出成 MP4」，存到手機的「影片/GimyTV」，相簿和其他播放器都看得到，
-  解除安裝 App 也會留著。用 Media3 Transformer 把下載的 HLS 重新封裝成 MP4（H.264／AAC 直接複製、不重新壓縮；
-  同樣沒有廣告），一次一集，通知列顯示進度（`ExportService.kt`）。Android 9 以下會要求儲存空間權限。
+  解除安裝 App 也會留著。把下載的 HLS 重新封裝成 MP4（影像和聲音原封不動搬過去、不重新壓縮；同樣沒有廣告。`Mp4Remuxer.kt`：
+  中途換解析度照樣保留；聲音格式不同的短片段（多半是插播廣告）略過。原本用的 Media3 Transformer 遇到格式改變就失敗），一次一集，通知列顯示進度（`ExportService.kt`）。Android 9 以下會要求儲存空間權限。
 
 做法：Media3 的 `DownloadManager` 把 HLS 播放清單和分段存進 App 內的快取，播放器讀同一個快取；
 播放清單經過 `AdSkippingDataSource` 下載，所以存下來的清單已經去掉廣告，廣告分段也不會被下載。
